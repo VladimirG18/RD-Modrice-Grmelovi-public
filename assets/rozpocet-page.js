@@ -6,7 +6,7 @@
    Data: assets/rozpocet.js (Firestore realtime → fallback localStorage).
    ============================================================ */
 import { createBudgetStore, esc, fmtMoney, itemOfficialTotal, itemEstimateTotal, fetchPriceFromLink,
-  inBudget, STAGES, PAY_SRC, paymentsOf, paidOf, paidExtraOf, paymentsPatch } from './rozpocet.js?v=20261128c';
+  inBudget, STAGES, PAY_SRC, paymentsOf, paidOf, paidExtraOf, paymentsPatch } from './rozpocet.js?v=20261128d';
 import { AUTHORS, myName, setMyName, fold, fmtDate, todayISO } from './store.js';
 import { online, listDocs, localList } from './data.js';
 
@@ -40,18 +40,31 @@ const MON_SHORT = ['led', 'úno', 'bře', 'dub', 'kvě', 'čvn', 'čvc', 'srp', 
 const monthLbl = ym => { const [y, m] = ym.split('-'); return `${MON_SHORT[Number(m) - 1]} ${y.slice(2)}`; };
 
 /* ---------- součty ---------- */
+/* zaplaceno podle zdroje: { hypo, vlastni, '' } – zapsané platby + část „zaplaceno celé" bez rozpisu */
+function srcSums(it){
+  const s = { hypo:0, vlastni:0, '':0 };
+  paymentsOf(it).forEach(p => { const a = Number(p.amount) || 0; s[p.src === 'hypo' || p.src === 'vlastni' ? p.src : ''] += a; });
+  const x = paidExtraOf(it);
+  if(x > 0) s[it.paidAllSrc === 'hypo' || it.paidAllSrc === 'vlastni' ? it.paidAllSrc : ''] += x;
+  return s;
+}
+/* jednotný zdroj položky ('hypo' / 'vlastni' / ''), 'mix' = víc zdrojů, null = nic nezaplaceno */
+function srcStateOf(it){
+  const s = srcSums(it), used = Object.keys(s).filter(k => s[k] > 0);
+  if(!used.length) return it.paidAll ? (it.paidAllSrc || '') : null;
+  return used.length === 1 ? used[0] : 'mix';
+}
+const srcBreakdown = s => PAY_SRC.map(x => s[x.id] > 0 ? `${x.icon} ${fmtMoney(s[x.id])}` : '').filter(Boolean).join(' · ');
 function grandTotals(){
   let off = 0, est = 0, paid = 0, noPrice = 0, hypo = 0, own = 0, unk = 0, unkN = 0;
   const ex = items.filter(it => !inBudget(it));
   items.filter(inBudget).forEach(it => {
     off += itemOfficialTotal(it) || 0; est += itemEstimateTotal(it) || 0; paid += paidOf(it);
     if(!hasPrice(it)) noPrice++;
-    paymentsOf(it).forEach(p => {
-      const a = Number(p.amount) || 0;
-      if(p.src === 'hypo') hypo += a; else if(p.src === 'vlastni') own += a; else { unk += a; if(a) unkN++; }
-    });
-    const x = paidExtraOf(it);   // „zaplaceno celé" bez rozpisu
-    if(x > 0){ if(it.paidAllSrc === 'hypo') hypo += x; else if(it.paidAllSrc === 'vlastni') own += x; else { unk += x; unkN++; } }
+    const s = srcSums(it);
+    hypo += s.hypo; own += s.vlastni; unk += s[''];
+    unkN += paymentsOf(it).filter(p => (Number(p.amount) || 0) > 0 && p.src !== 'hypo' && p.src !== 'vlastni').length
+      + (paidExtraOf(it) > 0 && it.paidAllSrc !== 'hypo' && it.paidAllSrc !== 'vlastni' ? 1 : 0);
   });
   const L = lim();
   const reserve = est * (L.reservePct || 0) / 100;
@@ -62,8 +75,10 @@ function catTotals(cat){
   const list = items.filter(i => i.category === cat.id);
   const counted = list.filter(inBudget);
   let off = 0, est = 0, paid = 0, noPrice = 0;
-  counted.forEach(it => { off += itemOfficialTotal(it) || 0; est += itemEstimateTotal(it) || 0; paid += paidOf(it); if(!hasPrice(it)) noPrice++; });
-  return { cat, list, counted, exN: list.length - counted.length, off, est, paid, noPrice, rest: Math.max(0, est - paid) };
+  const src = { hypo:0, vlastni:0, '':0 };
+  counted.forEach(it => { off += itemOfficialTotal(it) || 0; est += itemEstimateTotal(it) || 0; paid += paidOf(it); if(!hasPrice(it)) noPrice++;
+    const s = srcSums(it); for(const k in s) src[k] += s[k]; });
+  return { cat, list, counted, exN: list.length - counted.length, off, est, paid, src, noPrice, rest: Math.max(0, est - paid) };
 }
 function lim(){
   const mortgage = num(limits && limits.mortgage), own = num(limits && limits.own), reservePct = num(limits && limits.reservePct);
@@ -283,7 +298,6 @@ function rowHTML(it){
   const on = inBudget(it), full = isPaidFull(it);
   const pays = paymentsOf(it), paid = paidOf(it);
   const cls = [full && on ? 'rz-row-paid' : '', on ? '' : 'rz-row-off'].filter(Boolean).join(' ');
-  const srcIcons = [...new Set(pays.map(p => srcInfo(p.src).icon))].join('');
   return `<tr data-item="${esc(it.id)}"${cls ? ` class="${cls}"` : ''}>
     <td class="rz-c-name" data-label="Položka">
       <div class="rz-namerow">
@@ -306,8 +320,9 @@ function rowHTML(it){
     <td class="num rz-paidcell" data-label="Zaplaceno">
       <button type="button" class="rz-paybtn${paid || it.paidAll ? ' has' : ''}" data-open="${esc(it.id)}" data-tab="platby" title="Platby – přidat / upravit">
         ${it.paidAll ? `<b>${paid ? fmtMoney(paid) : '✅'}</b><small>✅ zaplaceno${pays.length ? ` · ${pays.length} ${pays.length === 1 ? 'platba' : (pays.length < 5 ? 'platby' : 'plateb')}` : ' (bez rozpisu)'}${paid ? '' : ' · chybí cena'}</small>`
-          : (paid ? `<b>${fmtMoney(paid)}</b><small>${pays.length} ${pays.length === 1 ? 'platba' : (pays.length < 5 ? 'platby' : 'plateb')} ${srcIcons}</small>` : '<span>+ platba</span>')}
+          : (paid ? `<b>${fmtMoney(paid)}</b><small>${pays.length} ${pays.length === 1 ? 'platba' : (pays.length < 5 ? 'platby' : 'plateb')}</small>` : '<span>+ platba</span>')}
       </button>
+      ${srcSelHTML(it)}
       ${!it.paidAll && !full ? `<button type="button" class="rz-paidall-btn" data-paidall="${esc(it.id)}" title="Označit jako zaplacené celé – když neznáš konkrétní platby (počítá se celý odhad)">✓ zaplaceno</button>` : ''}
     </td>
     <td class="rz-c-link" data-label="Odkaz">
@@ -327,6 +342,26 @@ function rowHTML(it){
       </div>
     </td>
   </tr>`;
+}
+
+/* výběr „z čeho je zaplaceno" přímo v tabulce – přepne zdroj všech plateb položky najednou */
+function srcSelHTML(it){
+  const st = srcStateOf(it); if(st == null) return '';
+  const s = srcSums(it);
+  const title = st === 'mix' ? 'Placeno z více zdrojů: ' + srcBreakdown(s).replace(/&nbsp;/g, ' ') + ' – výběrem převedeš všechny platby na jeden zdroj' : 'Z čeho je zaplaceno – kliknutím změníš';
+  return `<select class="rz-srcsel src-${st || 'none'}" data-srcset="${esc(it.id)}" title="${esc(title)}" aria-label="Z čeho je zaplaceno">
+    ${st === 'mix' ? `<option value="mix" selected disabled>🔀 smíšeně</option>` : ''}
+    ${PAY_SRC.map(x => `<option value="${x.id}"${st === x.id ? ' selected' : ''}>${x.icon} ${x.id ? 'z ' + (x.id === 'hypo' ? 'hypotéky' : 'vlastních') : 'zdroj neurčen'}</option>`).join('')}
+  </select>`;
+}
+async function setSource(id, src){
+  const it = items.find(i => i.id === id); if(!it) return;
+  const patch = {};
+  const pays = paymentsOf(it);
+  if(pays.length) Object.assign(patch, paymentsPatch(pays.map(p => ({ ...p, src }))));
+  if(it.paidAll || paidExtraOf(it) > 0) patch.paidAllSrc = src;
+  if(!Object.keys(patch).length) return;
+  await updateItem(id, patch, pays.length ? 'zdroj všech plateb → ' + srcInfo(src).label : null);
 }
 
 function catSectionHTML(cat){
@@ -399,7 +434,7 @@ function renderSummary(){
       <td class="num" data-label="Oficiální">${fmtMoney(r.off)}</td>
       <td class="num" data-label="Odhad"><b>${fmtMoney(r.est)}</b></td>
       <td class="num ${diff > 0 ? 'rz-over' : (diff < 0 ? 'rz-under' : '')}" data-label="Rozdíl">${diff ? (diff > 0 ? '+' : '') + fmtMoney(diff) : '–'}</td>
-      <td class="num rz-paid" data-label="Zaplaceno">${r.paid ? fmtMoney(r.paid) : '–'}</td>
+      <td class="num rz-paid" data-label="Zaplaceno">${r.paid ? fmtMoney(r.paid) + `<span class="sub rz-srcsub">${srcBreakdown(r.src)}</span>` : '–'}</td>
       <td class="num" data-label="Zbývá zaplatit">${fmtMoney(r.rest)}</td>
       <td class="rz-sharecell" data-label="Podíl na odhadu"><div class="rz-share"><i style="width:${(r.est / maxEst * 100).toFixed(1)}%"></i></div><span>${pctTxt(r.est, G.est)}</span></td>
       ${limCol ? `<td class="num" data-label="% limitu">${pctTxt(r.est, L.total)}</td>` : ''}
@@ -413,7 +448,7 @@ function renderSummary(){
     <tbody>${tr}
     <tr class="sum"><td>Celkem</td><td class="num">${items.length - G.exN}</td><td class="num">${fmtMoney(G.off)}</td><td class="num">${fmtMoney(G.est)}</td>
       <td class="num ${G.est > G.off ? 'rz-over' : (G.est < G.off ? 'rz-under' : '')}">${G.est !== G.off ? (G.est > G.off ? '+' : '') + fmtMoney(G.est - G.off) : '–'}</td>
-      <td class="num rz-paid">${fmtMoney(G.paid)}</td><td class="num">${fmtMoney(Math.max(0, G.est - G.paid))}</td><td>100 %</td>
+      <td class="num rz-paid">${fmtMoney(G.paid)}${G.paid ? `<span class="sub rz-srcsub">${srcBreakdown({ hypo:G.hypo, vlastni:G.own, '':G.unk })}</span>` : ''}</td><td class="num">${fmtMoney(Math.max(0, G.est - G.paid))}</td><td>100 %</td>
       ${limCol ? `<td class="num">${pctTxt(G.est, L.total)}</td>` : ''}</tr>
     ${resRow}
     ${limCol ? `<tr class="rz-sum-lim"><td colspan="3">Celkový limit (hypotéka ${fmtMoney(L.mortgage || 0)} + vlastní ${fmtMoney(L.own || 0)})</td>
@@ -952,6 +987,7 @@ function handleFieldChange(el){
 }
 rootEl.addEventListener('change', e => {
   const el = e.target;
+  if(el.dataset.srcset){ setSource(el.dataset.srcset, el.value); return; }
   if(!el.matches('input[data-id][data-field], select[data-id][data-field]')) return;
   handleFieldChange(el);
 });
