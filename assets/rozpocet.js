@@ -204,7 +204,7 @@ function localDocBackend(key){
   let cb = () => {};
   return {
     subscribe(f){ cb = f; cb(list); },
-    async save(newList){ list = newList; try { localStorage.setItem(key, JSON.stringify(list)); } catch(e){} cb(list); },
+    async save(newList, merge){ list = merge ? { ...(list || {}), ...newList } : newList; try { localStorage.setItem(key, JSON.stringify(list)); } catch(e){} cb(list); },
   };
 }
 
@@ -217,6 +217,7 @@ async function firebaseBackend(){
   const db  = getFirestore(app);
   const itemsCol = collection(db, 'rozpocet');
   const catDocRef = doc(db, 'rozpocet_meta', 'kategorie');
+  const limDocRef = doc(db, 'rozpocet_meta', 'limity');
   return {
     shared:true,
     items:{
@@ -237,6 +238,14 @@ async function firebaseBackend(){
       },
       save:(list) => setDoc(catDocRef, { list }),
     },
+    limits:{
+      subscribe(cb, onError){
+        onSnapshot(limDocRef,
+          snap => cb(snap.exists() ? snap.data() : null),
+          err  => { console.error(err); if(onError) onError(err); });
+      },
+      save:(obj) => setDoc(limDocRef, obj, { merge:true }),
+    },
     async seedIfEmpty(defaultCategories, defaultItems){
       const snap = await getDoc(catDocRef);
       if(snap.exists()) return;
@@ -251,11 +260,15 @@ async function firebaseBackend(){
 /* ============================================================
    createBudgetStore – fasáda nad backendem (Firebase → fallback lokál),
    se seedováním výchozích kategorií a položek při prvním použití.
-   opts: { itemsKey, catKey, onItems(items,shared), onCategories(list,shared), onStatus(kind,text) }
+   opts: { itemsKey, catKey, limKey, onItems(items,shared), onCategories(list,shared),
+           onLimits(obj|null,shared), onStatus(kind,text) }
+   Limity financování (rozpocet_meta/limity): { mortgage, own, by, ts } – hypotéka
+   a vlastní (volné) prostředky v Kč; celkový limit = součet.
    ============================================================ */
 export async function createBudgetStore(opts = {}){
   const itemsKey = opts.itemsKey || 'rdmodrice-rozpocet-items-v1';
   const catKey   = opts.catKey   || 'rdmodrice-rozpocet-categories-v1';
+  const limKey   = opts.limKey   || 'rdmodrice-rozpocet-limits-v1';
   const status = (k, t) => { if(opts.onStatus) opts.onStatus(k, t); };
 
   let current = null;
@@ -265,6 +278,7 @@ export async function createBudgetStore(opts = {}){
     updateItem:    (...a) => current.items.update(...a),
     removeItem:    (...a) => current.items.remove(...a),
     saveCategories:(...a) => current.categories.save(...a),
+    saveLimits:    (obj)  => current.limits.save(obj, true),
   };
 
   const goLocal = (reason) => {
@@ -281,10 +295,12 @@ export async function createBudgetStore(opts = {}){
     }
     const itemsB = localItemsBackend(itemsKey);
     const catB   = localDocBackend(catKey);
-    current = { shared:false, items:itemsB, categories:catB };
+    const limB   = localDocBackend(limKey);
+    current = { shared:false, items:itemsB, categories:catB, limits:limB };
     status('', '🔒 Uloženo jen v tomto prohlížeči' + (reason ? ' – ' + reason : '') + '.');
     itemsB.subscribe(items => opts.onItems && opts.onItems(items, false));
     catB.subscribe(list => opts.onCategories && opts.onCategories(list || DEFAULT_CATEGORIES, false));
+    limB.subscribe(obj => opts.onLimits && opts.onLimits(obj, false));
   };
 
   const useFb = firebaseConfig && firebaseConfig.apiKey && firebaseConfig.apiKey.length > 10;
@@ -302,6 +318,7 @@ export async function createBudgetStore(opts = {}){
       goLocal();
     });
     fb.categories.subscribe(list => opts.onCategories && opts.onCategories(list || DEFAULT_CATEGORIES, true), () => {});
+    fb.limits.subscribe(obj => opts.onLimits && opts.onLimits(obj, true), () => {});
   } catch(e){
     console.error(e);
     goLocal('online databázi se nepodařilo načíst');

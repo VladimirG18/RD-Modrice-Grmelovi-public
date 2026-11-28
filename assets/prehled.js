@@ -4,7 +4,7 @@
    (z harmonogramu), poslední fotky, stav rozpočtu, požadavky
    a poslední poznámka. Jen čte (assets/data.js), nic nezapisuje.
    ============================================================ */
-import { esc, online, loadTimeline, listDocs, queryDocs, localList, pluralCz, fmtDay, agoCz } from './data.js';
+import { esc, online, loadTimeline, listDocs, queryDocs, getDocsById, localList, pluralCz, fmtDay, agoCz } from './data.js';
 import { fmtMoney, itemOfficialTotal, itemEstimateTotal } from './rozpocet.js';
 
 const $ = id => document.getElementById(id);
@@ -81,7 +81,7 @@ function renderPhotos(photos){
 /* ---------- Malé dlaždice ---------- */
 function tile(id, html){ const el = $(id); if(el) el.innerHTML = html; }
 
-function renderBudget(items){
+function renderBudget([items, limits]){
   let off = 0, est = 0, bez = 0, paid = 0;
   items.forEach(it => {
     const o = itemOfficialTotal(it), e = itemEstimateTotal(it);
@@ -91,9 +91,13 @@ function renderBudget(items){
     if(o == null && e == null) bez++;
   });
   const diff = est - off;
+  const limTotal = limits ? (Number(limits.mortgage) || 0) + (Number(limits.own) || 0) : 0;
+  const reserve = limTotal - est;
+  const limTxt = limTotal > 0 ? ` · <span class="${reserve < 0 ? 'rz-over' : 'rz-under'}">${reserve < 0
+    ? `přes limit o ${esc(fmtMoney(-reserve))}` : `rezerva do limitu ${esc(fmtMoney(reserve))}`}</span>` : '';
   tile('nowBudget', `<span class="now-tile-ic">💰</span>
     <span class="now-tile-main"><b>${esc(fmtMoney(est))}</b>
-    <small>rozpočet (aktuální odhad)${paid ? ` · zaplaceno ${esc(fmtMoney(paid))}` : ''}${
+    <small>rozpočet (aktuální odhad)${limTxt}${paid ? ` · zaplaceno ${esc(fmtMoney(paid))}` : ''}${
       Math.abs(diff) >= 1 ? ` · <span class="${diff > 0 ? 'rz-over' : 'rz-under'}">${diff > 0 ? '+' : '−'}${esc(fmtMoney(Math.abs(diff)))} proti plánu</span>` : ''}${
       bez ? ` · ${bez} ${pluralCz(bez, 'položka', 'položky', 'položek')} bez ceny` : ''}</small></span>`);
 }
@@ -179,10 +183,15 @@ async function init(){
     () => localList('rdmodrice-fotky-v1').sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).slice(0, 6)
   ).then(renderPhotos);
 
-  tryPart(
-    () => on ? listDocs('rozpocet', ['qty','priceOff','priceUnoff','paid']) : Promise.reject(new Error('offline')),
-    () => localList('rdmodrice-rozpocet-items-v1')
-  ).then(renderBudget);
+  const localLimits = () => { try { return JSON.parse(localStorage.getItem('rdmodrice-rozpocet-limits-v1')); } catch(e){ return null; } };
+  Promise.all([
+    tryPart(
+      () => on ? listDocs('rozpocet', ['qty','priceOff','priceUnoff','paid']) : Promise.reject(new Error('offline')),
+      () => localList('rdmodrice-rozpocet-items-v1')),
+    tryPart(
+      () => on ? getDocsById('rozpocet_meta', ['limity'], ['mortgage', 'own']).then(d => d[0] || null) : Promise.reject(new Error('offline')),
+      localLimits),
+  ]).then(renderBudget);
 
   tryPart(
     () => on ? listDocs('pozadavky', ['status']) : Promise.reject(new Error('offline')),
