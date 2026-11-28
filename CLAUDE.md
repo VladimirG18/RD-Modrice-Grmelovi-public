@@ -90,6 +90,8 @@ Před pushem lokálně ověř (nejlépe v prohlížeči přes Playwright, viz §
   (`?pohled=tabulka|souhrn|grafy`, pamatuje si `rdmodrice-rozpocet-pohled`): Tabulka (+ hledání a filtr vše/bez ceny/
   nezaplacené/zaplacené), Souhrn kategorií, Grafy (kategorie zaplaceno/zbývá, odhad vs. oficiální, platby v čase,
   top 10 položek, kde chybí cena) – vlastní HTML/SVG bez knihovny, tooltipy `data-tip`. Rezerva do limitu je i na Přehledu.
+  Položku jde přepínačem u názvu **vypnout z rozpočtu** (`excluded:true`, helper `inBudget` v `rozpocet.js`) – zůstane
+  v tabulce (šrafovaná, filtr „Mimo rozpočet"), ale nepočítá se do součtů, limitu, grafů, Přehledu ani součtu fáze na Postupu stavby.
 - `assets/store.js` – **obecné sdílené úložiště jedné kolekce** (Firestore realtime + fallback localStorage,
   volitelný `seed` se značkou `<coll>_meta/seed`), plus společné pomocníky (`AUTHORS`, `myName`/`setMyName`,
   `fmtDate`, `dueState`, `fold` = hledání bez diakritiky, `uid`). `putAux/getAux/delAux(coll, …)` ukládá
