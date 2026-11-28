@@ -973,6 +973,12 @@ a.uk-chip:hover{ border-color:var(--accent); color:var(--accent-ink); text-decor
 .rz-paybtn:hover{ border-color:var(--accent); color:var(--text); }
 .rz-paybtn b{ color:var(--ok); font-variant-numeric:tabular-nums; }
 .rz-paybtn small{ font-size:.72rem; color:var(--muted); }
+.rz-srcsel{ display:block; width:100%; margin-top:4px; font:inherit; font-size:.72rem !important; font-weight:600; text-align:right;
+  border-radius:999px !important; padding:2px 6px !important; border:1px solid var(--border) !important; background:var(--surface) !important; cursor:pointer; }
+.rz-srcsel.src-hypo{ color:var(--accent-ink) !important; border-color:color-mix(in srgb, var(--accent) 40%, transparent) !important; }
+.rz-srcsel.src-vlastni{ color:var(--ok) !important; border-color:color-mix(in srgb, var(--ok) 45%, transparent) !important; }
+.rz-srcsel.src-, .rz-srcsel.src-mix{ color:var(--warn) !important; border-style:dashed !important; }
+.rz-srcsub{ font-size:.72rem; color:var(--muted); font-weight:500; white-space:normal; }
 .rz-paidall-btn{ display:block; margin:4px 0 0 auto; font:inherit; font-size:.72rem; font-weight:600; color:var(--ok); background:none;
   border:0; padding:2px 4px; border-radius:6px; cursor:pointer; opacity:.75; }
 .rz-paidall-btn:hover{ opacity:1; background:var(--ok-soft); }
@@ -1054,6 +1060,7 @@ a.uk-chip:hover{ border-color:var(--accent); color:var(--accent-ink); text-decor
   .rz-chips{ margin-left:0; }
   .rz-paybtn{ align-items:flex-start; text-align:left; padding:8px; }
   .rz-paidall-btn{ margin:6px 0 0; }
+  .rz-srcsel{ text-align:left; padding:6px 8px !important; font-size:.84rem !important; }
   .rz-loglist li{ grid-template-columns:auto 1fr; }
   .rz-loglist em{ grid-column:2; }
 }
