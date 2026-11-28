@@ -91,7 +91,9 @@ Před pushem lokálně ověř (nejlépe v prohlížeči přes Playwright, viz §
   Stav a plán / Výběr / Historie. **Historie změn** v kolekci `rozpocet_log` `{item,name,field,from,to,by,ts}` (posledních 400;
   zapisuje `updateItem` v rozpocet-page.js, jméno z 👤 výběru = `rdmodrice-board-author`), pohled 🕘 Historie.
   Limity mají i `reservePct` (rezerva v % z odhadu, počítá se do limitu i na Přehledu). Export: CSV položek, CSV plateb
-  (UTF-8 s BOM, středník) a tisk / PDF (`#printArea` + `body.rz-printing`). Souhrny: zaplaceno, zbývá zaplatit (dle odhadu).
+  (UTF-8 s BOM, středník) a tisk / PDF (`#printArea` + `body.rz-printing`).
+  **Cache:** `rozpocet.html` načítá `style.css` a `rozpocet-page.js` s `?v=…` (a ten `rozpocet.js?v=…`) – při každé
+  změně těchto souborů verzi zvyš, jinak prohlížeč (GitHub Pages cachuje ~10 min) ukáže starou verzi. Souhrny: zaplaceno, zbývá zaplatit (dle odhadu).
   Na mobilu (≤720 px) se tabulka přestaví na karty čistě v CSS (`td[data-label]`).
   Stránka je přes **celou šířku okna** (`.content.full` + `body.page-full` roztáhne i hlavičku). Nahoře panel
   **Financování a limity**: hypotéka + vlastní (volné) prostředky = celkový limit (zadání celkového limitu dopočte

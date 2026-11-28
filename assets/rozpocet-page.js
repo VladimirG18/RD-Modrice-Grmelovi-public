@@ -6,7 +6,7 @@
    Data: assets/rozpocet.js (Firestore realtime → fallback localStorage).
    ============================================================ */
 import { createBudgetStore, esc, fmtMoney, itemOfficialTotal, itemEstimateTotal, fetchPriceFromLink,
-  inBudget, STAGES, PAY_SRC, paymentsOf, paidOf, paidExtraOf, paymentsPatch } from './rozpocet.js';
+  inBudget, STAGES, PAY_SRC, paymentsOf, paidOf, paidExtraOf, paymentsPatch } from './rozpocet.js?v=20261128c';
 import { AUTHORS, myName, setMyName, fold, fmtDate, todayISO } from './store.js';
 import { online, listDocs, localList } from './data.js';
 
@@ -263,7 +263,7 @@ function rowChips(it){
     const late = it.planDate < todayISO();
     out.push(`<button type="button" class="rz-chip${late ? ' late' : ''}" data-open="${esc(it.id)}" title="Plánovaný termín platby">📅 ${late ? 'po termínu · ' : ''}platba ${fmtDate(it.planDate, { year:true })}</button>`);
   }
-  return out.length ? `<div class="rz-chips">${out.join('')}</div>` : '';
+  return out.join('');
 }
 
 function rowHTML(it){
@@ -271,6 +271,8 @@ function rowHTML(it){
   let totalHtml;
   if(off == null && est == null){
     totalHtml = '<span class="sub">–</span>';
+  } else if(off == null){
+    totalHtml = `<b>${fmtMoney(est)}</b><span class="sub">odhad (oficiálně –)</span>`;
   } else {
     totalHtml = `<b>${fmtMoney(off)}</b>`;
     if(est != null && est !== off){
@@ -288,10 +290,9 @@ function rowHTML(it){
         <label class="rz-incl" title="${on ? 'Počítá se do rozpočtu – kliknutím vypneš' : 'Nepočítá se do rozpočtu – kliknutím zapneš'}">
           <input type="checkbox" data-id="${esc(it.id)}" data-field="excluded"${on ? ' checked' : ''} aria-label="Počítat do rozpočtu">${on ? '' : '<span>mimo rozpočet</span>'}</label>
         <input type="text" class="rz-name" data-id="${esc(it.id)}" data-field="name" value="${esc(it.name)}" title="${esc(it.name)}" placeholder="Název položky">
-        ${full ? '<span class="rz-stage-paid" title="Zaplaceno celé (dle odhadu)">✅ Zaplaceno</span>' : stageSelectHTML(it, 'rz-stage st-' + (it.stage || 'odhad'))}
       </div>
       <input type="text" class="rz-note-input" data-id="${esc(it.id)}" data-field="note" value="${esc(it.note||'')}" title="${esc(it.note||'')}" placeholder="poznámka…">
-      ${rowChips(it)}
+      <div class="rz-chips">${full ? '<span class="rz-stage-paid" title="Zaplaceno celé (dle odhadu)">✅ Zaplaceno</span>' : stageSelectHTML(it, 'rz-stage st-' + (it.stage || 'odhad'))}${rowChips(it)}</div>
     </td>
     <td class="num" data-label="Množství">
       <div class="rz-qtycell">
@@ -351,7 +352,7 @@ function catSectionHTML(cat){
       <table class="rz-tbl">
         <colgroup>
           <col><col style="width:110px"><col style="width:118px"><col style="width:118px">
-          <col style="width:140px"><col style="width:140px"><col style="width:210px"><col style="width:200px">
+          <col style="width:140px"><col style="width:140px"><col style="width:190px"><col style="width:190px">
         </colgroup>
         <tr><th>Položka</th><th class="num">Množství</th><th class="num">Kč/j. oficiální</th><th class="num">Kč/j. odhad</th><th class="num">Celkem</th><th class="num">Zaplaceno</th><th>Odkaz</th><th>Kategorie</th></tr>
         ${shown.map(rowHTML).join('')}
