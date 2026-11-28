@@ -5,7 +5,7 @@
    a poslední poznámka. Jen čte (assets/data.js), nic nezapisuje.
    ============================================================ */
 import { esc, online, loadTimeline, listDocs, queryDocs, getDocsById, localList, pluralCz, fmtDay, agoCz } from './data.js';
-import { fmtMoney, itemOfficialTotal, itemEstimateTotal, inBudget } from './rozpocet.js';
+import { fmtMoney, itemOfficialTotal, itemEstimateTotal, inBudget, paidOf } from './rozpocet.js';
 
 const $ = id => document.getElementById(id);
 const STEP_ICON = { planovano:'📋', probiha:'🛠️', hotovo:'✅' };
@@ -85,7 +85,7 @@ function renderBudget([items, limits]){
   let off = 0, est = 0, bez = 0, paid = 0;
   items.filter(inBudget).forEach(it => {
     const o = itemOfficialTotal(it), e = itemEstimateTotal(it);
-    if(it.paid != null && isFinite(it.paid)) paid += Number(it.paid);
+    paid += paidOf(it);
     if(o != null) off += o;
     if(e != null) est += e;
     if(o == null && e == null) bez++;
@@ -187,7 +187,7 @@ async function init(){
   const localLimits = () => { try { return JSON.parse(localStorage.getItem('rdmodrice-rozpocet-limits-v1')); } catch(e){ return null; } };
   Promise.all([
     tryPart(
-      () => on ? listDocs('rozpocet', ['qty','priceOff','priceUnoff','paid','excluded']) : Promise.reject(new Error('offline')),
+      () => on ? listDocs('rozpocet', ['qty','priceOff','priceUnoff','paid','paidAll','excluded']) : Promise.reject(new Error('offline')),
       () => localList('rdmodrice-rozpocet-items-v1')),
     tryPart(
       () => on ? getDocsById('rozpocet_meta', ['limity'], ['mortgage', 'own', 'reservePct']).then(d => d[0] || null) : Promise.reject(new Error('offline')),

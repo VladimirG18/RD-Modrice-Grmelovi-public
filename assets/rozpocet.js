@@ -129,10 +129,19 @@ export function paymentsOf(it){
   const p = Number(it.paid);
   return isFinite(p) && p > 0 ? [{ id:'legacy', date: it.paidDate || '', amount: p, src: it.paidSrc || '', note:'', link:'' }] : [];
 }
-export function paidOf(it){
+/* součet zapsaných plateb */
+export function paymentsSum(it){
   if(Array.isArray(it.payments)) return it.payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
   const p = Number(it.paid); return isFinite(p) ? p : 0;
 }
+/* Zaplaceno celkem. `paidAll:true` = „zaplaceno celé, bez rozpisu" (konkrétní platby neznáme) –
+   počítá se celý odhad (nebo víc, pokud zapsané platby odhad převyšují). Zdroj té části je `paidAllSrc`. */
+export function paidOf(it){
+  const s = paymentsSum(it);
+  if(it.paidAll){ const e = itemEstimateTotal(it); return Math.max(s, e || 0); }
+  return s;
+}
+export const paidExtraOf = it => Math.max(0, paidOf(it) - paymentsSum(it));
 export function paymentsPatch(list){
   const clean = list.map(p => ({ id: p.id && p.id !== 'legacy' ? p.id : 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     date: p.date || '', amount: Number(p.amount) || 0, src: p.src || '', note: p.note || '', link: p.link || '' }));
