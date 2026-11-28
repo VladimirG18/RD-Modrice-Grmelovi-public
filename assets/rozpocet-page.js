@@ -6,7 +6,7 @@
    Data: assets/rozpocet.js (Firestore realtime → fallback localStorage).
    ============================================================ */
 import { createBudgetStore, esc, fmtMoney, itemOfficialTotal, itemEstimateTotal, fetchPriceFromLink,
-  inBudget, STAGES, PAY_SRC, paymentsOf, paidOf, paymentsPatch } from './rozpocet.js';
+  inBudget, STAGES, PAY_SRC, paymentsOf, paidOf, paidExtraOf, paymentsPatch } from './rozpocet.js';
 import { AUTHORS, myName, setMyName, fold, fmtDate, todayISO } from './store.js';
 import { online, listDocs, localList } from './data.js';
 
@@ -33,8 +33,8 @@ function shortMoney(n){
 const catOf = id => categories.find(c => c.id === id);
 const stageInfo = id => STAGES.find(s => s.id === id) || STAGES[0];
 const srcInfo = id => PAY_SRC.find(s => s.id === (id || '')) || PAY_SRC[2];
-const isPaidFull = it => { const e = itemEstimateTotal(it); return e != null && e > 0 && paidOf(it) >= e; };
-const remainingOf = it => Math.max(0, (itemEstimateTotal(it) || 0) - paidOf(it));
+const isPaidFull = it => { if(it.paidAll) return true; const e = itemEstimateTotal(it); return e != null && e > 0 && paidOf(it) >= e; };
+const remainingOf = it => it.paidAll ? 0 : Math.max(0, (itemEstimateTotal(it) || 0) - paidOf(it));
 const monthKey = iso => String(iso || '').slice(0, 7);
 const MON_SHORT = ['led', 'úno', 'bře', 'dub', 'kvě', 'čvn', 'čvc', 'srp', 'zář', 'říj', 'lis', 'pro'];
 const monthLbl = ym => { const [y, m] = ym.split('-'); return `${MON_SHORT[Number(m) - 1]} ${y.slice(2)}`; };
@@ -50,6 +50,8 @@ function grandTotals(){
       const a = Number(p.amount) || 0;
       if(p.src === 'hypo') hypo += a; else if(p.src === 'vlastni') own += a; else { unk += a; if(a) unkN++; }
     });
+    const x = paidExtraOf(it);   // „zaplaceno celé" bez rozpisu
+    if(x > 0){ if(it.paidAllSrc === 'hypo') hypo += x; else if(it.paidAllSrc === 'vlastni') own += x; else { unk += x; unkN++; } }
   });
   const L = lim();
   const reserve = est * (L.reservePct || 0) / 100;
@@ -71,14 +73,16 @@ function lim(){
 
 /* ---------- historie změn ---------- */
 const FIELD_LBL = { name:'název', qty:'množství', unit:'jednotka', priceOff:'Kč/j. oficiální', priceUnoff:'Kč/j. odhad',
-  category:'kategorie', excluded:'počítání do rozpočtu', stage:'stav ceny', planDate:'plánovaná platba', choice:'napojený výběr',
+  category:'kategorie', excluded:'počítání do rozpočtu', paidAll:'zaplaceno celé (bez rozpisu)', paidAllSrc:'zdroj „zaplaceno celé"', stage:'stav ceny', planDate:'plánovaná platba', choice:'napojený výběr',
   link:'odkaz', note:'poznámka', payments:'platby', item:'položka', limits:'limity' };
 function fmtVal(field, v){
   if(field === 'stage') return stageInfo(v).label;
+  if(field === 'paidAll') return v ? 'ano' : 'ne';
   if(v == null || v === '') return '–';
   if(field === 'priceOff' || field === 'priceUnoff') return fmtMoney(v);
   if(field === 'category'){ const c = catOf(v); return c ? c.icon + ' ' + c.name : v; }
   if(field === 'excluded') return v ? 'mimo rozpočet' : 'v rozpočtu';
+  if(field === 'paidAllSrc') return srcInfo(v).label;
   if(field === 'stage') return stageInfo(v).label;
   if(field === 'planDate') return fmtDate(v, { year:true });
   if(field === 'choice'){ const c = choices.find(x => x.id === v); return c ? c.title : 'výběr'; }
@@ -299,9 +303,11 @@ function rowHTML(it){
     <td class="num" data-label="Kč/j. odhad"><input type="number" step="1" min="0" data-id="${esc(it.id)}" data-field="priceUnoff" value="${it.priceUnoff==null?'':it.priceUnoff}" placeholder="–"></td>
     <td class="num rz-total" data-label="Celkem">${totalHtml}</td>
     <td class="num rz-paidcell" data-label="Zaplaceno">
-      <button type="button" class="rz-paybtn${paid ? ' has' : ''}" data-open="${esc(it.id)}" data-tab="platby" title="Platby – přidat / upravit">
-        ${paid ? `<b>${fmtMoney(paid)}</b><small>${pays.length} ${pays.length === 1 ? 'platba' : (pays.length < 5 ? 'platby' : 'plateb')} ${srcIcons}</small>` : '<span>+ platba</span>'}
+      <button type="button" class="rz-paybtn${paid || it.paidAll ? ' has' : ''}" data-open="${esc(it.id)}" data-tab="platby" title="Platby – přidat / upravit">
+        ${it.paidAll ? `<b>${paid ? fmtMoney(paid) : '✅'}</b><small>✅ zaplaceno${pays.length ? ` · ${pays.length} ${pays.length === 1 ? 'platba' : (pays.length < 5 ? 'platby' : 'plateb')}` : ' (bez rozpisu)'}${paid ? '' : ' · chybí cena'}</small>`
+          : (paid ? `<b>${fmtMoney(paid)}</b><small>${pays.length} ${pays.length === 1 ? 'platba' : (pays.length < 5 ? 'platby' : 'plateb')} ${srcIcons}</small>` : '<span>+ platba</span>')}
       </button>
+      ${!it.paidAll && !full ? `<button type="button" class="rz-paidall-btn" data-paidall="${esc(it.id)}" title="Označit jako zaplacené celé – když neznáš konkrétní platby (počítá se celý odhad)">✓ zaplaceno</button>` : ''}
     </td>
     <td class="rz-c-link" data-label="Odkaz">
       <div class="rz-linkcell">
@@ -529,7 +535,9 @@ function chartPayments(width){
   const pays = allPayments();
   const dated = pays.filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.p.date || '')).sort((a, b) => a.p.date.localeCompare(b.p.date));
   const undated = pays.length - dated.length;
-  const sub = 'Kumulativně podle data platby – celkem a z toho z hypotéky.';
+  const extras = items.filter(it => inBudget(it) && paidExtraOf(it) > 0);
+  const extraNote = extras.length ? ` ${extras.length} ${extras.length === 1 ? 'položka je označená' : (extras.length < 5 ? 'položky jsou označené' : 'položek je označených')} „zaplaceno" bez rozpisu (${fmtMoney(extras.reduce((s, it) => s + paidExtraOf(it), 0))}) – v&nbsp;grafu chybí.` : '';
+  const sub = 'Kumulativně podle data platby – celkem a z toho z hypotéky.' + extraNote;
   if(!dated.length) return chartCard('Platby v čase', sub, `<p class="rz-chart-empty">Zatím žádná platba s&nbsp;datem. Klikni v&nbsp;tabulce na
     <b>+ platba</b> u&nbsp;položky a&nbsp;zapiš, kolik a&nbsp;kdy odešlo.</p>`);
   const H = 250, padL = 64, padR = 18, padT = 18, padB = 30, W = Math.max(300, width);
@@ -665,6 +673,12 @@ function renderItem(){
     <div class="rz-seg rz-seg-sm rz-item-tabs" role="tablist">${tabs.map(([id, l]) => `<button type="button" role="tab" data-itab="${id}" class="${itemTab === id ? 'on' : ''}">${l}</button>`).join('')}</div>
 
     <div class="rz-itab" ${itemTab === 'platby' ? '' : 'hidden'}>
+      <div class="rz-paidall${it.paidAll ? ' on' : ''}">
+        <label class="rz-item-check"><input type="checkbox" data-id="${esc(it.id)}" data-field="paidAll"${it.paidAll ? ' checked' : ''}>
+          <span><b>✅ Zaplaceno celé</b> – konkrétní platby neznám${est ? ` (počítá se celý odhad ${fmtMoney(est)})` : ' (položka zatím nemá cenu)'}</span></label>
+        ${it.paidAll && (paidExtraOf(it) > 0 || !pays.length) ? `<label class="rz-paidall-src">Z čeho: <select data-id="${esc(it.id)}" data-field="paidAllSrc">${PAY_SRC.map(s => `<option value="${s.id}"${(it.paidAllSrc || '') === s.id ? ' selected' : ''}>${s.icon} ${s.label}</option>`).join('')}</select></label>
+          ${pays.length && paidExtraOf(it) > 0 ? `<small>Rozepsané platby ${fmtMoney(paid - paidExtraOf(it))}, zbytek ${fmtMoney(paidExtraOf(it))} se bere jako zaplacený.</small>` : ''}` : ''}
+      </div>
       ${pays.length ? `<div class="tablewrap"><table class="rz-paytbl"><colgroup><col style="width:150px"><col style="width:130px"><col style="width:150px"><col><col style="width:210px"><col style="width:44px"></colgroup><thead><tr><th>Datum</th><th class="num">Částka Kč</th><th>Zdroj</th><th>Poznámka</th><th>Faktura</th><th></th></tr></thead>
         <tbody>${payRows}</tbody>
         <tfoot><tr class="sum"><td>Celkem</td><td class="num">${fmtMoney(paid)}</td><td colspan="4">${PAY_SRC.map(s => { const sm = pays.filter(p => (p.src || '') === s.id).reduce((a, p) => a + (Number(p.amount) || 0), 0); return sm ? `${s.icon} ${fmtMoney(sm)}` : ''; }).filter(Boolean).join(' · ')}</td></tr></tfoot>
@@ -777,7 +791,8 @@ function exportItems(){
   const rows = [['Kategorie', 'Položka', 'V rozpočtu', 'Stav ceny', 'Množství', 'Jednotka', 'Kč/j. oficiální', 'Kč/j. odhad', 'Celkem oficiální', 'Celkem odhad',
     'Zaplaceno', 'Z hypotéky', 'Z vlastních', 'Zbývá zaplatit', 'Plánovaná platba', 'Poznámka', 'Odkaz']];
   categories.forEach(cat => items.filter(i => i.category === cat.id).forEach(it => {
-    const pays = paymentsOf(it), sm = s => pays.filter(p => p.src === s).reduce((a, p) => a + (Number(p.amount) || 0), 0);
+    const pays = paymentsOf(it), x = paidExtraOf(it);
+    const sm = s => pays.filter(p => p.src === s).reduce((a, p) => a + (Number(p.amount) || 0), 0) + ((it.paidAllSrc || '') === s ? x : 0);
     rows.push([cat.name, it.name, inBudget(it) ? 'ano' : 'ne', isPaidFull(it) ? 'Zaplaceno' : stageInfo(it.stage).label, it.qty ?? 1, it.unit || '',
       it.priceOff, it.priceUnoff, itemOfficialTotal(it), itemEstimateTotal(it), paidOf(it) || null, sm('hypo') || null, sm('vlastni') || null,
       remainingOf(it) || null, it.planDate || '', it.note || '', it.link || '']);
@@ -912,11 +927,22 @@ backend = await createBudgetStore({
 });
 loadChoices().then(() => render());
 
+/* „zaplaceno celé" bez rozpisu – starší položku zároveň převede na pole plateb, ať se `paid` nesčítá dvakrát */
+function setPaidAll(id, on){
+  const it = items.find(i => i.id === id); if(!it) return;
+  const patch = { paidAll: !!on };
+  if(on && !Array.isArray(it.payments)) Object.assign(patch, paymentsPatch(paymentsOf(it)));
+  if(on && it.paidAllSrc == null) patch.paidAllSrc = '';
+  return updateItem(id, patch);
+}
+
 /* --- úprava polí (uloží se při opuštění pole / Enter) --- */
 function handleFieldChange(el){
   const id = el.dataset.id, field = el.dataset.field;
   let val = el.value;
   if(field === 'excluded') return updateItem(id, { excluded: !el.checked });
+  if(field === 'paidAll') return setPaidAll(id, el.checked);
+  if(field === 'paidAllSrc') return updateItem(id, { paidAllSrc: val || '' });
   if(field === 'qty'){ val = val === '' ? 1 : Number(val); if(!isFinite(val)) val = 1; }
   else if(field === 'priceOff' || field === 'priceUnoff'){ val = val === '' ? null : Number(val); if(val != null && !isFinite(val)) val = null; }
   else if(field === 'planDate' || field === 'choice'){ val = val || null; }
@@ -947,6 +973,8 @@ rootEl.addEventListener('keydown', e => {
 
 /* --- kliknutí: smazat položku, přejmenovat/smazat kategorii, natáhnout cenu --- */
 rootEl.addEventListener('click', async e => {
+  const pa = e.target.closest('[data-paidall]');
+  if(pa){ setPaidAll(pa.dataset.paidall, true); return; }
   const del = e.target.closest('[data-delitem]');
   if(del){
     const it = items.find(i => i.id === del.dataset.delitem);

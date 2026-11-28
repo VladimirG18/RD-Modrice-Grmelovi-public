@@ -83,7 +83,9 @@ Před pushem lokálně ověř (nejlépe v prohlížeči přes Playwright, viz §
 - `rozpocet.html` – sdílený rozpočet; data `assets/rozpocet.js`, logika stránky `assets/rozpocet-page.js`.
   Položka má **platby** `payments:[{id,date,amount,src:'hypo'|'vlastni'|'',note,link}]` (víc záloh, zdroj hypotéka/vlastní);
   `paid` + `paidDate` se z nich dopočítávají (`paymentsPatch`) kvůli Přehledu a starším datům – starší položka jen s `paid`
-  se tváří jako jedna platba (`paymentsOf`) a při první úpravě se převede. Dále `stage` (`odhad`/`nabidka`/`smlouva`,
+  se tváří jako jedna platba (`paymentsOf`) a při první úpravě se převede. **„Zaplaceno celé" bez rozpisu**: `paidAll:true`
+  (+ `paidAllSrc` = zdroj té části) – `paidOf` pak počítá celý odhad (min. součet plateb), `paidExtraOf` = část bez
+  rozpisu; v tabulce tlačítko „✓ zaplaceno", v detailu zaškrtávátko. Pole `paid` zůstává = součet zapsaných plateb. Dále `stage` (`odhad`/`nabidka`/`smlouva`,
   „zaplaceno" se odvodí z plateb), `planDate` (kdy se bude platit zbytek → graf Plán plateb) a `choice` (id z kolekce
   `vybery`; v detailu „↧ převzít cenu" vybrané varianty do Kč/j. odhad). Detail položky = modál se záložkami Platby /
   Stav a plán / Výběr / Historie. **Historie změn** v kolekci `rozpocet_log` `{item,name,field,from,to,by,ts}` (posledních 400;
