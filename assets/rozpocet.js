@@ -108,6 +108,38 @@ export function fmtMoney(n){
 /* Položka se počítá do rozpočtu, pokud ji někdo nevypnul (excluded:true = jen pro přehled,
    např. varianta, nápad nebo věc placená mimo stavbu – nezapočítá se do součtů ani grafů). */
 export const inBudget = it => !it.excluded;
+
+/* Stav položky – jak jistá je cena. „Zaplaceno" se neukládá, odvodí se z plateb. */
+export const STAGES = [
+  { id:'odhad',   label:'Odhad',               icon:'💭' },
+  { id:'nabidka', label:'Nabídka',             icon:'📨' },
+  { id:'smlouva', label:'Smlouva / objednáno', icon:'✍️' },
+];
+/* Zdroj platby */
+export const PAY_SRC = [
+  { id:'hypo',    label:'Hypotéka', icon:'🏦' },
+  { id:'vlastni', label:'Vlastní',  icon:'💶' },
+  { id:'',        label:'Neurčeno', icon:'❔' },
+];
+/* Platby položky: pole `payments` [{id, date, amount, src, note, link}]. Starší položky mají jen
+   `paid` + `paidDate` – ty se tváří jako jedna platba (id 'legacy'); při první úpravě se převedou.
+   `paid`/`paidDate` se při každé změně plateb dopočítají (čte je Přehled a starší kód). */
+export function paymentsOf(it){
+  if(Array.isArray(it.payments)) return it.payments;
+  const p = Number(it.paid);
+  return isFinite(p) && p > 0 ? [{ id:'legacy', date: it.paidDate || '', amount: p, src: it.paidSrc || '', note:'', link:'' }] : [];
+}
+export function paidOf(it){
+  if(Array.isArray(it.payments)) return it.payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  const p = Number(it.paid); return isFinite(p) ? p : 0;
+}
+export function paymentsPatch(list){
+  const clean = list.map(p => ({ id: p.id && p.id !== 'legacy' ? p.id : 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    date: p.date || '', amount: Number(p.amount) || 0, src: p.src || '', note: p.note || '', link: p.link || '' }));
+  const sum = clean.reduce((s, p) => s + p.amount, 0);
+  const last = clean.map(p => p.date).filter(Boolean).sort().pop() || null;
+  return { payments: clean, paid: sum || null, paidDate: last };
+}
 export function itemOfficialTotal(it){
   if(it.priceOff == null) return null;
   const q = it.qty == null ? 0 : it.qty;
@@ -211,16 +243,28 @@ function localDocBackend(key){
   };
 }
 
+function localLogBackend(key){
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem(key)) || []; } catch(e){ list = []; }
+  let cb = () => {};
+  return {
+    subscribe(f){ cb = f; cb(list); },
+    async add(e){ list = [{ id:'l' + Date.now() + Math.random().toString(36).slice(2, 6), ...e }, ...list].slice(0, 500);
+      try { localStorage.setItem(key, JSON.stringify(list)); } catch(err){} cb(list); },
+  };
+}
+
 /* ---------- Firebase backend (Firestore, realtime) ---------- */
 async function firebaseBackend(){
   const { initializeApp } = await import(`${FB_VER}/firebase-app.js`);
-  const { getFirestore, collection, addDoc, deleteDoc, updateDoc, doc, setDoc, getDoc, onSnapshot, query, orderBy, writeBatch }
+  const { getFirestore, collection, addDoc, deleteDoc, updateDoc, doc, setDoc, getDoc, onSnapshot, query, orderBy, writeBatch, limit }
     = await import(`${FB_VER}/firebase-firestore.js`);
   const app = initializeApp(firebaseConfig);
   const db  = getFirestore(app);
   const itemsCol = collection(db, 'rozpocet');
   const catDocRef = doc(db, 'rozpocet_meta', 'kategorie');
   const limDocRef = doc(db, 'rozpocet_meta', 'limity');
+  const logCol = collection(db, 'rozpocet_log');
   return {
     shared:true,
     items:{
@@ -249,6 +293,14 @@ async function firebaseBackend(){
       },
       save:(obj) => setDoc(limDocRef, obj, { merge:true }),
     },
+    log:{
+      subscribe(cb, onError){
+        onSnapshot(query(logCol, orderBy('ts', 'desc'), limit(400)),
+          snap => cb(snap.docs.map(d => ({ id:d.id, ...d.data() }))),
+          err  => { console.error(err); if(onError) onError(err); });
+      },
+      add:(e) => addDoc(logCol, e),
+    },
     async seedIfEmpty(defaultCategories, defaultItems){
       const snap = await getDoc(catDocRef);
       if(snap.exists()) return;
@@ -264,14 +316,16 @@ async function firebaseBackend(){
    createBudgetStore – fasáda nad backendem (Firebase → fallback lokál),
    se seedováním výchozích kategorií a položek při prvním použití.
    opts: { itemsKey, catKey, limKey, onItems(items,shared), onCategories(list,shared),
-           onLimits(obj|null,shared), onStatus(kind,text) }
-   Limity financování (rozpocet_meta/limity): { mortgage, own, by, ts } – hypotéka
-   a vlastní (volné) prostředky v Kč; celkový limit = součet.
+           onLimits(obj|null,shared), onLog(list,shared), onStatus(kind,text) }
+   Limity financování (rozpocet_meta/limity): { mortgage, own, reservePct, by, ts } – hypotéka
+   a vlastní (volné) prostředky v Kč; celkový limit = součet; reservePct = rezerva v % z odhadu.
+   Historie změn (rozpocet_log): { item, name, field, from, to, by, ts } – posledních 400 záznamů.
    ============================================================ */
 export async function createBudgetStore(opts = {}){
   const itemsKey = opts.itemsKey || 'rdmodrice-rozpocet-items-v1';
   const catKey   = opts.catKey   || 'rdmodrice-rozpocet-categories-v1';
   const limKey   = opts.limKey   || 'rdmodrice-rozpocet-limits-v1';
+  const logKey   = opts.logKey   || 'rdmodrice-rozpocet-log-v1';
   const status = (k, t) => { if(opts.onStatus) opts.onStatus(k, t); };
 
   let current = null;
@@ -282,6 +336,7 @@ export async function createBudgetStore(opts = {}){
     removeItem:    (...a) => current.items.remove(...a),
     saveCategories:(...a) => current.categories.save(...a),
     saveLimits:    (obj)  => current.limits.save(obj, true),
+    addLog:        (e)    => current.log.add(e),
   };
 
   const goLocal = (reason) => {
@@ -299,11 +354,13 @@ export async function createBudgetStore(opts = {}){
     const itemsB = localItemsBackend(itemsKey);
     const catB   = localDocBackend(catKey);
     const limB   = localDocBackend(limKey);
-    current = { shared:false, items:itemsB, categories:catB, limits:limB };
+    const logB   = localLogBackend(logKey);
+    current = { shared:false, items:itemsB, categories:catB, limits:limB, log:logB };
     status('', '🔒 Uloženo jen v tomto prohlížeči' + (reason ? ' – ' + reason : '') + '.');
     itemsB.subscribe(items => opts.onItems && opts.onItems(items, false));
     catB.subscribe(list => opts.onCategories && opts.onCategories(list || DEFAULT_CATEGORIES, false));
     limB.subscribe(obj => opts.onLimits && opts.onLimits(obj, false));
+    logB.subscribe(list => opts.onLog && opts.onLog(list, false));
   };
 
   const useFb = firebaseConfig && firebaseConfig.apiKey && firebaseConfig.apiKey.length > 10;
@@ -322,6 +379,7 @@ export async function createBudgetStore(opts = {}){
     });
     fb.categories.subscribe(list => opts.onCategories && opts.onCategories(list || DEFAULT_CATEGORIES, true), () => {});
     fb.limits.subscribe(obj => opts.onLimits && opts.onLimits(obj, true), () => {});
+    fb.log.subscribe(list => opts.onLog && opts.onLog(list, true), () => {});
   } catch(e){
     console.error(e);
     goLocal('online databázi se nepodařilo načíst');

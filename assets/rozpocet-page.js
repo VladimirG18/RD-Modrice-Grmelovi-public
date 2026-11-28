@@ -1,0 +1,1006 @@
+/* ============================================================
+   RD Modřice – Grmelovi · stránka Rozpočet (rozpocet.html)
+   Limity financování (hypotéka + vlastní + rezerva v %), pohledy
+   Tabulka / Souhrn / Grafy / Historie, detail položky (platby se zdrojem,
+   stav ceny, plán platby, napojení na Výběry, historie), export CSV a tisk.
+   Data: assets/rozpocet.js (Firestore realtime → fallback localStorage).
+   ============================================================ */
+import { createBudgetStore, esc, fmtMoney, itemOfficialTotal, itemEstimateTotal, fetchPriceFromLink,
+  inBudget, STAGES, PAY_SRC, paymentsOf, paidOf, paymentsPatch } from './rozpocet.js';
+import { AUTHORS, myName, setMyName, fold, fmtDate, todayISO } from './store.js';
+import { online, listDocs, localList } from './data.js';
+
+const $ = id => document.getElementById(id);
+const statusEl = $('status'), footEl = $('footnote'), statsEl = $('stats'), rootEl = $('root');
+const VIEWS = ['tabulka', 'souhrn', 'grafy', 'historie'];
+const VIEW_KEY = 'rdmodrice-rozpocet-pohled';
+
+let items = [], categories = [], limits = null, logs = [], choices = [], backend = null;
+let view = 'tabulka', filter = 'vse', query = '';
+let openItemId = null;
+
+function setStatus(kind, html){ statusEl.className = 'statusbar' + (kind ? ' ' + kind : ''); statusEl.innerHTML = html; }
+
+const hasPrice = it => itemOfficialTotal(it) != null || itemEstimateTotal(it) != null;
+const num = v => (v != null && v !== '' && isFinite(v)) ? Number(v) : null;
+const pctTxt = (a, b) => { if(!b) return '–'; const p = a / b * 100; return (Math.abs(p) < 10 ? p.toFixed(1) : p.toFixed(0)).replace('.', ',') + ' %'; };
+function shortMoney(n){
+  const a = Math.abs(n), sg = n < 0 ? '−' : '';
+  if(a >= 1e6) return sg + (a / 1e6).toFixed(a >= 1e7 ? 1 : 2).replace('.', ',') + ' mil.';
+  if(a >= 1e3) return sg + Math.round(a / 1e3) + ' tis.';
+  return sg + Math.round(a) + ' Kč';
+}
+const catOf = id => categories.find(c => c.id === id);
+const stageInfo = id => STAGES.find(s => s.id === id) || STAGES[0];
+const srcInfo = id => PAY_SRC.find(s => s.id === (id || '')) || PAY_SRC[2];
+const isPaidFull = it => { const e = itemEstimateTotal(it); return e != null && e > 0 && paidOf(it) >= e; };
+const remainingOf = it => Math.max(0, (itemEstimateTotal(it) || 0) - paidOf(it));
+const monthKey = iso => String(iso || '').slice(0, 7);
+const MON_SHORT = ['led', 'úno', 'bře', 'dub', 'kvě', 'čvn', 'čvc', 'srp', 'zář', 'říj', 'lis', 'pro'];
+const monthLbl = ym => { const [y, m] = ym.split('-'); return `${MON_SHORT[Number(m) - 1]} ${y.slice(2)}`; };
+
+/* ---------- součty ---------- */
+function grandTotals(){
+  let off = 0, est = 0, paid = 0, noPrice = 0, hypo = 0, own = 0, unk = 0, unkN = 0;
+  const ex = items.filter(it => !inBudget(it));
+  items.filter(inBudget).forEach(it => {
+    off += itemOfficialTotal(it) || 0; est += itemEstimateTotal(it) || 0; paid += paidOf(it);
+    if(!hasPrice(it)) noPrice++;
+    paymentsOf(it).forEach(p => {
+      const a = Number(p.amount) || 0;
+      if(p.src === 'hypo') hypo += a; else if(p.src === 'vlastni') own += a; else { unk += a; if(a) unkN++; }
+    });
+  });
+  const L = lim();
+  const reserve = est * (L.reservePct || 0) / 100;
+  return { off, est, paid, noPrice, hypo, own, unk, unkN, reserve, need: est + reserve,
+    exN: ex.length, exEst: ex.reduce((s, it) => s + (itemEstimateTotal(it) || 0), 0) };
+}
+function catTotals(cat){
+  const list = items.filter(i => i.category === cat.id);
+  const counted = list.filter(inBudget);
+  let off = 0, est = 0, paid = 0, noPrice = 0;
+  counted.forEach(it => { off += itemOfficialTotal(it) || 0; est += itemEstimateTotal(it) || 0; paid += paidOf(it); if(!hasPrice(it)) noPrice++; });
+  return { cat, list, counted, exN: list.length - counted.length, off, est, paid, noPrice, rest: Math.max(0, est - paid) };
+}
+function lim(){
+  const mortgage = num(limits && limits.mortgage), own = num(limits && limits.own), reservePct = num(limits && limits.reservePct);
+  const total = (mortgage || 0) + (own || 0);
+  return { mortgage, own, total, reservePct, set: total > 0 };
+}
+
+/* ---------- historie změn ---------- */
+const FIELD_LBL = { name:'název', qty:'množství', unit:'jednotka', priceOff:'Kč/j. oficiální', priceUnoff:'Kč/j. odhad',
+  category:'kategorie', excluded:'počítání do rozpočtu', stage:'stav ceny', planDate:'plánovaná platba', choice:'napojený výběr',
+  link:'odkaz', note:'poznámka', payments:'platby', item:'položka', limits:'limity' };
+function fmtVal(field, v){
+  if(field === 'stage') return stageInfo(v).label;
+  if(v == null || v === '') return '–';
+  if(field === 'priceOff' || field === 'priceUnoff') return fmtMoney(v);
+  if(field === 'category'){ const c = catOf(v); return c ? c.icon + ' ' + c.name : v; }
+  if(field === 'excluded') return v ? 'mimo rozpočet' : 'v rozpočtu';
+  if(field === 'stage') return stageInfo(v).label;
+  if(field === 'planDate') return fmtDate(v, { year:true });
+  if(field === 'choice'){ const c = choices.find(x => x.id === v); return c ? c.title : 'výběr'; }
+  const s = String(v); return s.length > 80 ? s.slice(0, 77) + '…' : s;
+}
+const same = (a, b) => (a == null || a === '' ? null : a) === (b == null || b === '' ? null : b) || (a === undefined && b === false) || (a === false && b === undefined);
+function log(entry){
+  if(!backend) return;
+  backend.addLog({ by: myName() || '', ts: Date.now(), from:'', to:'', ...entry }).catch(err => console.warn('historie:', err));
+}
+/* uložení změny položky + záznam do historie */
+async function updateItem(id, patch, payText){
+  const it = items.find(i => i.id === id); if(!it) return;
+  const entries = [];
+  for(const f in patch){
+    if(!(f in FIELD_LBL) || f === 'payments') continue;
+    if(same(it[f], patch[f])) continue;
+    entries.push({ field:f, from: fmtVal(f, it[f]), to: fmtVal(f, patch[f]) });
+  }
+  if(payText) entries.push({ field:'payments', from:'', to: payText });
+  try { await backend.updateItem(id, patch); }
+  catch(err){ console.error(err); alert('Uložení se nepodařilo.'); return; }
+  entries.forEach(e => log({ item:id, name: patch.name || it.name, ...e }));
+}
+
+/* ---------- tooltip (grafy, měřák) ---------- */
+const tipEl = $('rzTip');
+let tips = [];
+const tip = html => { tips.push(html); return ` data-tip="${tips.length - 1}"`; };
+function showTip(el, x, y){
+  const html = tips[Number(el.dataset.tip)]; if(html == null) return;
+  tipEl.innerHTML = html; tipEl.hidden = false;
+  const r = tipEl.getBoundingClientRect(), pad = 12;
+  let left = x + 14, top = y + 14;
+  if(left + r.width > innerWidth - pad) left = x - r.width - 14;
+  if(top + r.height > innerHeight - pad) top = y - r.height - 14;
+  tipEl.style.left = Math.max(pad, left) + 'px'; tipEl.style.top = Math.max(pad, top) + 'px';
+}
+document.addEventListener('pointermove', e => {
+  const el = e.target.closest && e.target.closest('[data-tip]');
+  if(el) showTip(el, e.clientX, e.clientY); else if(e.pointerType === 'mouse') tipEl.hidden = true;
+});
+document.addEventListener('click', e => {
+  const el = e.target.closest && e.target.closest('[data-tip]');
+  if(el) showTip(el, e.clientX, e.clientY); else tipEl.hidden = true;
+});
+addEventListener('scroll', () => { tipEl.hidden = true; }, { passive:true });
+
+/* ---------- kdo upravuje ---------- */
+function renderWho(){
+  const me = myName();
+  $('who').innerHTML = `<option value="">kdo jsi?</option>` + AUTHORS.map(a => `<option${a === me ? ' selected' : ''}>${esc(a)}</option>`).join('');
+}
+$('who').addEventListener('change', e => setMyName(e.target.value));
+
+/* ---------- limity financování ---------- */
+const limInputs = { mortgage: $('limMortgage'), own: $('limOwn'), total: $('limTotal'), reservePct: $('limReserve') };
+const parseKc = v => { const d = String(v || '').replace(/[^\d]/g, ''); return d ? Number(d) : null; };
+const parsePct = v => { const d = String(v || '').replace(',', '.').replace(/[^\d.]/g, ''); return d ? Math.min(100, Number(d)) : null; };
+const fmtIn = n => n == null ? '' : Math.round(n).toLocaleString('cs-CZ');
+const fmtPct = n => n == null ? '' : String(n).replace('.', ',');
+
+function syncLimitInputs(){
+  const L = lim();
+  const vals = { mortgage: fmtIn(L.mortgage), own: fmtIn(L.own), total: L.set ? fmtIn(L.total) : '', reservePct: fmtPct(L.reservePct) };
+  for(const k in limInputs){ if(document.activeElement !== limInputs[k]) limInputs[k].value = vals[k]; }
+  const by = limits && limits.by, ts = limits && limits.ts;
+  $('limBy').textContent = ts ? `Naposledy upraveno ${fmtDate(new Date(ts).toLocaleDateString('sv-SE'), { year:true })}${by ? ' · ' + by : ''}` : '';
+}
+for(const k in limInputs){
+  const el = limInputs[k];
+  el.addEventListener('focus', () => { if(k !== 'reservePct') el.value = el.value.replace(/\s/g, ''); el.select(); });
+  el.addEventListener('blur', () => { el.value = k === 'reservePct' ? fmtPct(parsePct(el.value)) : fmtIn(parseKc(el.value)); });
+  el.addEventListener('keydown', e => { if(e.key === 'Enter') el.blur(); });
+  el.addEventListener('change', () => {
+    const L = lim();
+    const patch = { by: myName() || '', ts: Date.now() };
+    let lbl, before, after;
+    if(k === 'reservePct'){ patch.reservePct = parsePct(el.value); lbl = 'rezerva'; before = L.reservePct == null ? '–' : fmtPct(L.reservePct) + ' %'; after = patch.reservePct == null ? '–' : fmtPct(patch.reservePct) + ' %'; }
+    else {
+      const v = parseKc(el.value);
+      if(k === 'mortgage'){ patch.mortgage = v; lbl = 'hypotéka'; before = fmtMoney(L.mortgage); after = fmtMoney(v); }
+      else if(k === 'own'){ patch.own = v; lbl = 'vlastní prostředky'; before = fmtMoney(L.own); after = fmtMoney(v); }
+      else { patch.own = v == null ? null : Math.max(0, v - (L.mortgage || 0)); lbl = 'vlastní prostředky (z celkového limitu)'; before = fmtMoney(L.own); after = fmtMoney(patch.own); }
+    }
+    backend.saveLimits(patch).then(() => log({ item:'', name:'Limity financování', field:'limits', from: lbl + ': ' + before, to: after }))
+      .catch(err => { console.error(err); alert('Uložení limitu se nepodařilo.'); });
+  });
+}
+
+function renderMeter(){
+  const G = grandTotals(), L = lim();
+  const el = $('finMeter');
+  if(!L.set){
+    el.innerHTML = `<div class="rz-meter-empty">Zadej vlevo <b>výši hypotéky</b> a&nbsp;<b>vlastní (volné) prostředky</b> –
+      tady pak uvidíš, kolik z&nbsp;limitu rozpočet spotřebuje, jaká zbývá rezerva a&nbsp;kolik bude potřeba doplatit z&nbsp;vlastního.
+      <div class="rz-meter-now">Aktuální odhad rozpočtu: <b>${fmtMoney(G.est)}</b></div></div>`;
+    return;
+  }
+  const max = Math.max(L.total, G.need, L.mortgage || 0) * 1.04 || 1;
+  const w = v => (Math.max(0, v) / max * 100).toFixed(2) + '%';
+  const paidIn = Math.min(G.paid, G.est), rest = Math.max(0, G.est - paidIn);
+  const free = L.total - G.need, over = free < 0;
+  const fromOwn = Math.max(0, G.need - (L.mortgage || 0));
+  const segs = [];
+  if(paidIn > 0) segs.push(`<i class="rz-s-paid" style="width:${w(paidIn)}"${tip(`<b>Zaplaceno</b><br>${fmtMoney(G.paid)}`)}></i>`);
+  if(rest > 0) segs.push(`<i class="rz-s-rest" style="width:${w(rest)}"${tip(`<b>Zbývá zaplatit (dle odhadu)</b><br>${fmtMoney(rest)}`)}></i>`);
+  if(G.reserve > 0) segs.push(`<i class="rz-s-res" style="width:${w(G.reserve)}"${tip(`<b>Rezerva ${fmtPct(L.reservePct)} %</b><br>${fmtMoney(G.reserve)}`)}></i>`);
+  const marks = [];
+  if(L.mortgage) marks.push(`<span class="rz-mark rz-mark-low" style="left:${w(L.mortgage)}"${tip(`<b>Hypotéka</b><br>${fmtMoney(L.mortgage)}`)}><em>Hypotéka ${shortMoney(L.mortgage)}</em></span>`);
+  marks.push(`<span class="rz-mark rz-mark-top" style="left:${w(L.total)}"${tip(`<b>Celkový limit</b><br>${fmtMoney(L.total)}`)}><em>Limit ${shortMoney(L.total)}</em></span>`);
+  const hypoLeft = Math.max(0, (L.mortgage || 0) - G.hypo);
+  el.innerHTML = `
+    <div class="rz-meter-head">
+      <div><b class="rz-meter-big">${pctTxt(G.need, L.total)}</b> celkového limitu spotřebuje odhad <b>${fmtMoney(G.est)}</b>${G.reserve > 0 ? ` + rezerva <b>${fmtMoney(G.reserve)}</b>` : ''}</div>
+      <div class="rz-legend"><span><i class="rz-s-paid"></i>Zaplaceno</span><span><i class="rz-s-rest"></i>Zbývá zaplatit</span>${G.reserve > 0 ? '<span><i class="rz-s-res"></i>Rezerva</span>' : ''}<span><i class="rz-lg-mark"></i>Limity</span></div>
+    </div>
+    <div class="rz-meter${over ? ' is-over' : ''}" role="img" aria-label="Odhad s rezervou ${fmtMoney(G.need)} z limitu ${fmtMoney(L.total)}">
+      <div class="rz-meter-track">${segs.join('')}</div>${marks.join('')}
+    </div>
+    <div class="rz-meter-figs">
+      <div class="${over ? 'bad' : 'good'}"><span>${over ? '⚠️ Přes limit o' : '✅ Volné do limitu'}</span><b>${fmtMoney(Math.abs(free))}</b>
+        <small>${over ? 'odhad' + (G.reserve ? ' s rezervou' : '') + ' je vyšší než hypotéka + vlastní' : pctTxt(free, L.total) + ' limitu zůstává' + (G.reserve ? ' (po odečtení rezervy)' : '')}</small></div>
+      <div><span>🏦 Čerpání hypotéky</span><b>${fmtMoney(G.hypo)}</b>
+        <small>${L.mortgage ? `z ${fmtMoney(L.mortgage)} · zbývá vyčerpat ${fmtMoney(hypoLeft)}` : 'hypotéka není zadaná'}</small>
+        ${L.mortgage ? `<div class="rz-mini"><i style="width:${Math.min(100, G.hypo / L.mortgage * 100).toFixed(1)}%"></i></div>` : ''}</div>
+      <div class="${L.own != null && fromOwn > L.own ? 'bad' : ''}"><span>💶 Potřeba z vlastních</span><b>${fmtMoney(fromOwn)}</b>
+        <small>${L.own ? `${pctTxt(fromOwn, L.own)} z ${fmtMoney(L.own)} · zaplaceno z vlastních ${fmtMoney(G.own)}` : 'vlastní prostředky nejsou zadané'}</small></div>
+    </div>
+    ${G.noPrice ? `<p class="rz-meter-warn">ℹ️ ${G.noPrice} ${G.noPrice === 1 ? 'položka ještě nemá' : (G.noPrice < 5 ? 'položky ještě nemají' : 'položek ještě nemá')} cenu – odhad
+      bude ještě růst. <button type="button" class="rz-linkbtn" data-goto-filter="bezceny">Ukázat je →</button></p>` : ''}
+    ${G.unkN ? `<p class="rz-meter-warn">❔ ${G.unkN} ${G.unkN === 1 ? 'platba nemá' : 'plateb nemá'} určený zdroj (${fmtMoney(G.unk)}) – doplň v&nbsp;detailu položky, ať sedí čerpání hypotéky.</p>` : ''}`;
+}
+
+function renderStats(){
+  const { off, est, paid, noPrice, exN, exEst } = grandTotals();
+  const pct = est > 0 ? Math.min(100, paid / est * 100) : 0;
+  const diff = est - off;
+  const diffCls = diff > 0 ? 'rz-over' : (diff < 0 ? 'rz-under' : '');
+  statsEl.innerHTML = `
+    <div class="stat"><b>${fmtMoney(off)}</b><span>Oficiální rozpočet celkem</span></div>
+    <div class="stat"><b>${fmtMoney(est)}</b><span>Aktuální odhad celkem</span></div>
+    <div class="stat"><b class="${diffCls}">${(diff > 0 ? '+' : '') + fmtMoney(diff)}</b><span>Rozdíl odhad − oficiální</span></div>
+    <div class="stat"><b class="rz-paid">${fmtMoney(paid)}</b><span>Zaplaceno${est > 0 && paid > 0 ? ` · ${pctTxt(paid, est)} odhadu` : ''}</span>
+      <div class="rz-paidbar" aria-hidden="true"><i style="width:${pct.toFixed(1)}%"></i></div></div>
+    <div class="stat"><b>${fmtMoney(Math.max(0, est - paid))}</b><span>Zbývá zaplatit (dle odhadu)</span></div>
+    <div class="stat"><b>${items.length - exN}</b><span>položek v rozpočtu (${categories.length} kategorií)${noPrice ? ` · <span class="rz-over">${noPrice} bez ceny</span>` : ''}${
+      exN ? ` · <button type="button" class="rz-linkbtn" data-goto-filter="mimo" title="Položky vypnuté z rozpočtu${exEst ? ' – dohromady ' + fmtMoney(exEst) : ''}">${exN} mimo rozpočet</button>` : ''}</span></div>`;
+}
+
+/* ---------- pohled: tabulka ---------- */
+function matches(it){
+  if(filter === 'mimo') { if(inBudget(it)) return false; }
+  else if(filter !== 'vse' && !inBudget(it)) return false;
+  if(filter === 'bezceny' && hasPrice(it)) return false;
+  if(filter === 'nezaplaceno'){ const e = itemEstimateTotal(it); if(!(e > 0) || paidOf(it) >= e) return false; }
+  if(filter === 'zaplaceno' && !(paidOf(it) > 0)) return false;
+  if(query && !fold([it.name, it.note, it.unit].join(' ')).includes(query)) return false;
+  return true;
+}
+const filtering = () => filter !== 'vse' || !!query;
+
+function catOptionsHTML(selectedId){
+  return categories.map(c => `<option value="${esc(c.id)}"${c.id===selectedId?' selected':''}>${c.icon} ${esc(c.name)}</option>`).join('');
+}
+function stageSelectHTML(it, cls){
+  return `<select class="${cls}" data-id="${esc(it.id)}" data-field="stage" title="Jak jistá je cena">${STAGES.map(s =>
+    `<option value="${s.id}"${(it.stage || 'odhad') === s.id ? ' selected' : ''}>${s.icon} ${s.label}</option>`).join('')}</select>`;
+}
+function choiceOf(it){ return it.choice ? choices.find(c => c.id === it.choice) || null : null; }
+function chosenVariant(c){ return c && c.chosen && Array.isArray(c.variants) ? c.variants.find(v => v.id === c.chosen) || null : null; }
+
+function rowChips(it){
+  const out = [];
+  const c = choiceOf(it), v = chosenVariant(c);
+  if(c) out.push(`<button type="button" class="rz-chip" data-open="${esc(it.id)}" title="Napojený výběr – otevřít detail">🧭 ${esc(c.title)}${v ? ': ' + esc(v.name) + (num(v.price) != null ? ' · ' + fmtMoney(v.price) : '') : ' · vybírá se'}</button>`);
+  if(it.planDate && remainingOf(it) > 0){
+    const late = it.planDate < todayISO();
+    out.push(`<button type="button" class="rz-chip${late ? ' late' : ''}" data-open="${esc(it.id)}" title="Plánovaný termín platby">📅 ${late ? 'po termínu · ' : ''}platba ${fmtDate(it.planDate, { year:true })}</button>`);
+  }
+  return out.length ? `<div class="rz-chips">${out.join('')}</div>` : '';
+}
+
+function rowHTML(it){
+  const off = itemOfficialTotal(it), est = itemEstimateTotal(it);
+  let totalHtml;
+  if(off == null && est == null){
+    totalHtml = '<span class="sub">–</span>';
+  } else {
+    totalHtml = `<b>${fmtMoney(off)}</b>`;
+    if(est != null && est !== off){
+      totalHtml += `<span class="sub ${est > (off||0) ? 'rz-over' : 'rz-under'}">odhad ${fmtMoney(est)}</span>`;
+    }
+  }
+  const link = it.link || '';
+  const on = inBudget(it), full = isPaidFull(it);
+  const pays = paymentsOf(it), paid = paidOf(it);
+  const cls = [full && on ? 'rz-row-paid' : '', on ? '' : 'rz-row-off'].filter(Boolean).join(' ');
+  const srcIcons = [...new Set(pays.map(p => srcInfo(p.src).icon))].join('');
+  return `<tr data-item="${esc(it.id)}"${cls ? ` class="${cls}"` : ''}>
+    <td class="rz-c-name" data-label="Položka">
+      <div class="rz-namerow">
+        <label class="rz-incl" title="${on ? 'Počítá se do rozpočtu – kliknutím vypneš' : 'Nepočítá se do rozpočtu – kliknutím zapneš'}">
+          <input type="checkbox" data-id="${esc(it.id)}" data-field="excluded"${on ? ' checked' : ''} aria-label="Počítat do rozpočtu">${on ? '' : '<span>mimo rozpočet</span>'}</label>
+        <input type="text" class="rz-name" data-id="${esc(it.id)}" data-field="name" value="${esc(it.name)}" title="${esc(it.name)}" placeholder="Název položky">
+        ${full ? '<span class="rz-stage-paid" title="Zaplaceno celé (dle odhadu)">✅ Zaplaceno</span>' : stageSelectHTML(it, 'rz-stage st-' + (it.stage || 'odhad'))}
+      </div>
+      <input type="text" class="rz-note-input" data-id="${esc(it.id)}" data-field="note" value="${esc(it.note||'')}" title="${esc(it.note||'')}" placeholder="poznámka…">
+      ${rowChips(it)}
+    </td>
+    <td class="num" data-label="Množství">
+      <div class="rz-qtycell">
+        <input type="number" step="any" class="qty" data-id="${esc(it.id)}" data-field="qty" value="${it.qty==null?'':it.qty}">
+        <input type="text" class="unit" data-id="${esc(it.id)}" data-field="unit" value="${esc(it.unit||'')}" placeholder="j.">
+      </div>
+    </td>
+    <td class="num" data-label="Kč/j. oficiální"><input type="number" step="1" min="0" data-id="${esc(it.id)}" data-field="priceOff" value="${it.priceOff==null?'':it.priceOff}" placeholder="–"></td>
+    <td class="num" data-label="Kč/j. odhad"><input type="number" step="1" min="0" data-id="${esc(it.id)}" data-field="priceUnoff" value="${it.priceUnoff==null?'':it.priceUnoff}" placeholder="–"></td>
+    <td class="num rz-total" data-label="Celkem">${totalHtml}</td>
+    <td class="num rz-paidcell" data-label="Zaplaceno">
+      <button type="button" class="rz-paybtn${paid ? ' has' : ''}" data-open="${esc(it.id)}" data-tab="platby" title="Platby – přidat / upravit">
+        ${paid ? `<b>${fmtMoney(paid)}</b><small>${pays.length} ${pays.length === 1 ? 'platba' : (pays.length < 5 ? 'platby' : 'plateb')} ${srcIcons}</small>` : '<span>+ platba</span>'}
+      </button>
+    </td>
+    <td class="rz-c-link" data-label="Odkaz">
+      <div class="rz-linkcell">
+        <input type="url" data-id="${esc(it.id)}" data-field="link" value="${esc(link)}" placeholder="odkaz na produkt…">
+        <div class="rz-linkbtns">
+          ${link ? `<a href="${esc(link)}" target="_blank" rel="noopener" title="Otevřít odkaz">🔗</a>` : ''}
+          ${link ? `<button type="button" data-fetch="${esc(it.id)}" title="Zkusit načíst cenu z odkazu (experimentální)">↻ cena</button>` : ''}
+        </div>
+      </div>
+    </td>
+    <td class="rz-c-cat" data-label="Kategorie">
+      <select class="rz-catsel" data-id="${esc(it.id)}" data-field="category" title="Přesunout do jiné kategorie">${catOptionsHTML(it.category)}</select>
+      <div class="rz-rowbtns">
+        <button type="button" class="rz-detailbtn" data-open="${esc(it.id)}" title="Detail položky: platby, stav, plán, výběr, historie">📄 Detail</button>
+        <button type="button" class="rz-icon-btn danger" data-delitem="${esc(it.id)}" title="Smazat položku" aria-label="Smazat položku">🗑</button>
+      </div>
+    </td>
+  </tr>`;
+}
+
+function catSectionHTML(cat){
+  const t = catTotals(cat);
+  const shown = t.list.filter(matches);
+  if(filtering() && !shown.length) return '';
+  const diffCls = t.est > t.off ? 'rz-over' : (t.est < t.off ? 'rz-under' : '');
+  return `<section class="rz-cat" id="cat-${esc(cat.id)}" data-cat="${esc(cat.id)}">
+    <div class="rz-cat-head">
+      <h2>${cat.icon} ${esc(cat.name)} <span class="rz-cat-n">${filtering() ? shown.length + ' / ' : ''}${t.list.length}</span>${
+        t.exN ? `<span class="rz-cat-ex" title="Položky vypnuté z rozpočtu se nezapočítávají do součtů">${t.exN} mimo rozpočet</span>` : ''}</h2>
+      <div class="rz-cat-sums">
+        <span>Oficiálně <b>${fmtMoney(t.off)}</b></span>
+        <span>Odhad <b class="${diffCls}">${fmtMoney(t.est)}</b></span>
+        ${t.paid ? `<span>Zaplaceno <b class="rz-paid">${fmtMoney(t.paid)}</b></span>` : ''}
+      </div>
+      <div class="rz-cat-actions">
+        <button type="button" class="rz-icon-btn" data-rencat="${esc(cat.id)}" title="Přejmenovat kategorii" aria-label="Přejmenovat kategorii">✎</button>
+        <button type="button" class="rz-icon-btn danger" data-delcat="${esc(cat.id)}" title="Smazat kategorii" aria-label="Smazat kategorii">🗑</button>
+      </div>
+    </div>
+    <div class="tablewrap">
+      <table class="rz-tbl">
+        <colgroup>
+          <col><col style="width:110px"><col style="width:118px"><col style="width:118px">
+          <col style="width:140px"><col style="width:140px"><col style="width:210px"><col style="width:200px">
+        </colgroup>
+        <tr><th>Položka</th><th class="num">Množství</th><th class="num">Kč/j. oficiální</th><th class="num">Kč/j. odhad</th><th class="num">Celkem</th><th class="num">Zaplaceno</th><th>Odkaz</th><th>Kategorie</th></tr>
+        ${shown.map(rowHTML).join('')}
+        <tr class="rz-addrow"><td colspan="8"><input type="text" data-addcat="${esc(cat.id)}" placeholder="+ Přidat položku do „${esc(cat.name)}“… (Enter)"></td></tr>
+      </table>
+    </div>
+  </section>`;
+}
+
+/* zachování fokusu a kurzoru při překreslení (data se mění v reálném čase) */
+function keepFocus(host, fn){
+  const a = document.activeElement;
+  let r = null;
+  if(a && host.contains(a) && a.dataset){
+    const key = a.dataset.k || (a.dataset.id && a.dataset.field ? a.dataset.id + '|' + a.dataset.field : (a.dataset.addcat ? 'add|' + a.dataset.addcat : null));
+    if(key) r = { key, s: a.selectionStart, e: a.selectionEnd, v: a.value, add: !!a.dataset.addcat || !!a.dataset.keepval };
+  }
+  fn();
+  if(!r) return;
+  const el = [...host.querySelectorAll('[data-k],[data-id][data-field],[data-addcat]')].find(x =>
+    (x.dataset.k || (x.dataset.id && x.dataset.field ? x.dataset.id + '|' + x.dataset.field : (x.dataset.addcat ? 'add|' + x.dataset.addcat : ''))) === r.key);
+  if(el){ el.focus(); if(r.add) el.value = r.v; try { el.setSelectionRange(r.s, r.e); } catch(e){} }
+}
+
+function renderTable(){
+  keepFocus(rootEl, () => {
+    if(!categories.length){ rootEl.innerHTML = '<div class="empty">Zatím tu nejsou žádné kategorie.</div>'; return; }
+    const html = categories.map(catSectionHTML).join('');
+    rootEl.innerHTML = html || `<div class="empty">Filtru neodpovídá žádná položka. <button type="button" class="rz-linkbtn" data-goto-filter="vse">Zrušit filtr</button></div>`;
+  });
+}
+
+/* ---------- pohled: souhrn kategorií ---------- */
+function renderSummary(){
+  const L = lim(), G = grandTotals();
+  const rows = categories.map(catTotals);
+  const maxEst = Math.max(1, ...rows.map(r => r.est));
+  const limCol = L.set;
+  const tr = rows.map(r => {
+    const diff = r.est - r.off;
+    return `<tr>
+      <td class="rz-sum-name" data-label="Kategorie"><button type="button" class="rz-linkbtn" data-goto-cat="${esc(r.cat.id)}">${r.cat.icon} ${esc(r.cat.name)}</button></td>
+      <td class="num" data-label="Položek">${r.counted.length}${r.noPrice ? `<span class="sub rz-over">${r.noPrice} bez ceny</span>` : ''}${r.exN ? `<span class="sub">+ ${r.exN} mimo rozpočet</span>` : ''}</td>
+      <td class="num" data-label="Oficiální">${fmtMoney(r.off)}</td>
+      <td class="num" data-label="Odhad"><b>${fmtMoney(r.est)}</b></td>
+      <td class="num ${diff > 0 ? 'rz-over' : (diff < 0 ? 'rz-under' : '')}" data-label="Rozdíl">${diff ? (diff > 0 ? '+' : '') + fmtMoney(diff) : '–'}</td>
+      <td class="num rz-paid" data-label="Zaplaceno">${r.paid ? fmtMoney(r.paid) : '–'}</td>
+      <td class="num" data-label="Zbývá zaplatit">${fmtMoney(r.rest)}</td>
+      <td class="rz-sharecell" data-label="Podíl na odhadu"><div class="rz-share"><i style="width:${(r.est / maxEst * 100).toFixed(1)}%"></i></div><span>${pctTxt(r.est, G.est)}</span></td>
+      ${limCol ? `<td class="num" data-label="% limitu">${pctTxt(r.est, L.total)}</td>` : ''}
+    </tr>`;
+  }).join('');
+  const resRow = G.reserve > 0 ? `<tr class="rz-sum-lim"><td colspan="3">Rezerva na nepředvídané (${fmtPct(L.reservePct)} % z odhadu)</td><td class="num"><b>${fmtMoney(G.reserve)}</b></td>
+      <td colspan="${limCol ? 5 : 4}">odhad s rezervou ${fmtMoney(G.need)}</td></tr>` : '';
+  $('viewSouhrn').innerHTML = `<div class="tablewrap"><table class="rz-sumtbl">
+    <thead><tr><th>Kategorie</th><th class="num">Položek</th><th class="num">Oficiální</th><th class="num">Odhad</th><th class="num">Rozdíl</th>
+      <th class="num">Zaplaceno</th><th class="num">Zbývá zaplatit</th><th>Podíl na odhadu</th>${limCol ? '<th class="num">% limitu</th>' : ''}</tr></thead>
+    <tbody>${tr}
+    <tr class="sum"><td>Celkem</td><td class="num">${items.length - G.exN}</td><td class="num">${fmtMoney(G.off)}</td><td class="num">${fmtMoney(G.est)}</td>
+      <td class="num ${G.est > G.off ? 'rz-over' : (G.est < G.off ? 'rz-under' : '')}">${G.est !== G.off ? (G.est > G.off ? '+' : '') + fmtMoney(G.est - G.off) : '–'}</td>
+      <td class="num rz-paid">${fmtMoney(G.paid)}</td><td class="num">${fmtMoney(Math.max(0, G.est - G.paid))}</td><td>100 %</td>
+      ${limCol ? `<td class="num">${pctTxt(G.est, L.total)}</td>` : ''}</tr>
+    ${resRow}
+    ${limCol ? `<tr class="rz-sum-lim"><td colspan="3">Celkový limit (hypotéka ${fmtMoney(L.mortgage || 0)} + vlastní ${fmtMoney(L.own || 0)})</td>
+      <td class="num"><b>${fmtMoney(L.total)}</b></td><td class="num ${L.total - G.need < 0 ? 'rz-over' : 'rz-under'}">${L.total - G.need < 0 ? '−' : '+'}${fmtMoney(Math.abs(L.total - G.need))}</td>
+      <td colspan="4">${L.total - G.need < 0 ? '⚠️ přes limit' : 'volné do limitu'}${G.reserve > 0 ? ' (s rezervou)' : ''}</td></tr>` : ''}
+    </tbody></table></div>
+    <p class="note">Klikni na kategorii – otevře se v&nbsp;tabulce k&nbsp;úpravám.</p>`;
+}
+
+/* ---------- pohled: grafy ---------- */
+function chartCard(title, sub, body, legend){
+  return `<section class="rz-chart"><header><h3>${title}</h3>${sub ? `<p>${sub}</p>` : ''}${legend || ''}</header>${body}</section>`;
+}
+const legendPaid = `<div class="rz-legend"><span><i class="rz-s-paid"></i>Zaplaceno</span><span><i class="rz-s-rest"></i>Zbývá zaplatit</span></div>`;
+
+function chartCategories(){
+  const rows = categories.map(catTotals).sort((a, b) => b.est - a.est);
+  const max = Math.max(1, ...rows.map(r => r.est)) * 1.16;   // místo pro popisek hodnoty za pruhem
+  const body = rows.map(r => {
+    const paidIn = Math.min(r.paid, r.est);
+    const t = tip(`<b>${r.cat.icon} ${esc(r.cat.name)}</b><br>Odhad: ${fmtMoney(r.est)}<br>Oficiálně: ${fmtMoney(r.off)}<br>Zaplaceno: ${fmtMoney(r.paid)}<br>Zbývá: ${fmtMoney(r.rest)}${r.noPrice ? `<br><span class="rz-tip-warn">${r.noPrice} položek bez ceny</span>` : ''}`);
+    return `<div class="rz-hbar"${t} data-goto-cat="${esc(r.cat.id)}">
+      <span class="rz-hbar-lbl">${r.cat.icon} ${esc(r.cat.name)}</span>
+      <span class="rz-hbar-track">${r.est > 0 ? `${paidIn > 0 ? `<i class="rz-s-paid" style="width:${(paidIn / max * 100).toFixed(2)}%"></i>` : ''}<i class="rz-s-rest" style="width:${((r.est - paidIn) / max * 100).toFixed(2)}%"></i>` : ''}
+        <em>${r.est > 0 ? shortMoney(r.est) : 'bez ceny'}</em></span>
+    </div>`;
+  }).join('');
+  return chartCard('Odhad podle kategorií', 'Seřazeno od nejdražší. Klik otevře kategorii v tabulce.', `<div class="rz-hbars">${body}</div>`, legendPaid);
+}
+
+function chartConfidence(){
+  const groups = [
+    { id:'paid',    label:'✅ Zaplaceno',             cls:'rz-s-paid', sum:0, n:0 },
+    { id:'smlouva', label:'✍️ Smlouva / objednáno',   cls:'rz-s-c3',   sum:0, n:0 },
+    { id:'nabidka', label:'📨 Nabídka',               cls:'rz-s-c2',   sum:0, n:0 },
+    { id:'odhad',   label:'💭 Jen odhad',             cls:'rz-s-c1',   sum:0, n:0 },
+  ];
+  let noPrice = 0, total = 0;
+  items.filter(inBudget).forEach(it => {
+    const est = itemEstimateTotal(it) || 0;
+    if(!hasPrice(it)){ noPrice++; return; }
+    const paid = Math.min(paidOf(it), est), rest = est - paid;
+    if(paid > 0){ groups[0].sum += paid; groups[0].n++; }
+    if(rest > 0){ const g = groups.find(x => x.id === (it.stage || 'odhad')) || groups[3]; g.sum += rest; g.n++; }
+    total += est;
+  });
+  if(!total) return chartCard('Jak jistý je rozpočet', '', '<p class="rz-chart-empty">Zatím žádná položka s&nbsp;cenou.</p>');
+  const segs = groups.filter(g => g.sum > 0).map(g => `<i class="${g.cls}" style="width:${(g.sum / total * 100).toFixed(2)}%"${tip(`<b>${g.label}</b><br>${fmtMoney(g.sum)} · ${pctTxt(g.sum, total)}`)}></i>`).join('');
+  const rows = groups.map(g => `<div class="rz-conf-row"><i class="${g.cls}"></i><span>${g.label}</span><b>${fmtMoney(g.sum)}</b><em>${pctTxt(g.sum, total)}</em></div>`).join('');
+  return chartCard('Jak jistý je rozpočet', 'Rozdělení odhadu podle stavu ceny (stav nastavíš u položky). Čím víc „jen odhad", tím víc se může celková částka ještě pohnout.',
+    `<div class="rz-conf-bar">${segs}</div><div class="rz-conf-rows">${rows}</div>${noPrice ? `<p class="rz-chart-foot">+ ${noPrice} položek zatím bez ceny.</p>` : ''}`);
+}
+
+function chartPlan(){
+  const today = todayISO(), curM = monthKey(today);
+  const planned = items.filter(it => inBudget(it) && it.planDate && remainingOf(it) > 0);
+  const unplanned = items.filter(it => inBudget(it) && !it.planDate && remainingOf(it) > 0);
+  const unSum = unplanned.reduce((s, it) => s + remainingOf(it), 0);
+  const sub = 'Zbývající částky položek podle plánovaného termínu platby (nastavíš v detailu položky).';
+  if(!planned.length) return chartCard('Plán plateb', sub, `<p class="rz-chart-empty">Zatím žádná položka nemá plánovaný termín platby. Otevři u&nbsp;položky
+    <b>📄 Detail</b> a&nbsp;vyplň „Kdy se bude platit" – tady pak uvidíš, kolik peněz bude potřeba v&nbsp;kterém měsíci.</p>${unplanned.length ? `<p class="rz-chart-foot">Nezaplaceno bez termínu: ${unplanned.length} položek · ${fmtMoney(unSum)}</p>` : ''}`);
+  const buckets = new Map();
+  const late = planned.filter(it => it.planDate < today);
+  planned.filter(it => it.planDate >= today).forEach(it => { const k = monthKey(it.planDate); if(!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(it); });
+  const lastM = [...buckets.keys()].sort().pop() || curM;
+  const cols = [];
+  if(late.length) cols.push({ key:'late', label:'po termínu', list:late, late:true });
+  for(let d = new Date(curM + '-01T00:00'); monthKey(d.toLocaleDateString('sv-SE')) <= lastM && cols.length < 30; d.setMonth(d.getMonth() + 1)){
+    const k = monthKey(d.toLocaleDateString('sv-SE'));
+    cols.push({ key:k, label:monthLbl(k), list: buckets.get(k) || [] });
+  }
+  cols.forEach(c => { c.sum = c.list.reduce((s, it) => s + remainingOf(it), 0); });
+  const max = Math.max(1, ...cols.map(c => c.sum)) * 1.18;
+  const body = cols.map(c => {
+    const t = c.list.length ? tip(`<b>${c.late ? 'Po plánovaném termínu' : c.label}</b> · ${fmtMoney(c.sum)}<br>${c.list.map(it => `${esc(it.name)}: ${fmtMoney(remainingOf(it))}`).join('<br>')}`) : '';
+    return `<div class="rz-vcol${c.late ? ' late' : ''}"${t}><span class="rz-vbar-wrap">${c.sum ? `<em>${shortMoney(c.sum)}</em>` : ''}<i style="height:${(c.sum / max * 100).toFixed(1)}%"></i></span><small>${c.label}</small></div>`;
+  }).join('');
+  const sumPlanned = cols.reduce((s, c) => s + c.sum, 0);
+  return chartCard('Plán plateb', sub, `<div class="rz-vbars" style="--n:${cols.length}">${body}</div>
+    <p class="rz-chart-foot">Naplánováno ${fmtMoney(sumPlanned)}${late.length ? ` · <span class="rz-over">${late.length} po termínu</span>` : ''}${unplanned.length ? ` · bez termínu ${unplanned.length} položek (${fmtMoney(unSum)})` : ''}</p>`);
+}
+
+function chartDiff(){
+  const rows = categories.map(catTotals).map(r => ({ ...r, diff: r.est - r.off })).filter(r => Math.round(r.diff) !== 0)
+    .sort((a, b) => b.diff - a.diff);
+  if(!rows.length) return chartCard('Odhad proti oficiálnímu rozpočtu', '', `<p class="rz-chart-empty">Odhady zatím přesně odpovídají oficiálnímu rozpočtu. Jakmile u&nbsp;položky doplníš
+    cenu do sloupce <b>Kč/j. odhad</b>, uvidíš tady, kde se rozpočet prodražuje a&nbsp;kde šetří.</p>`);
+  const max = Math.max(...rows.map(r => Math.abs(r.diff)));
+  const body = rows.map(r => {
+    const w = (Math.abs(r.diff) / max * 40).toFixed(2);   // max 40 % z poloviny – zbude místo na popisek
+    const up = r.diff > 0;
+    const t = tip(`<b>${r.cat.icon} ${esc(r.cat.name)}</b><br>Oficiálně: ${fmtMoney(r.off)}<br>Odhad: ${fmtMoney(r.est)}<br>${up ? 'Dražší o' : 'Levnější o'} ${fmtMoney(Math.abs(r.diff))}`);
+    return `<div class="rz-dbar"${t}><span class="rz-hbar-lbl">${r.cat.icon} ${esc(r.cat.name)}</span>
+      <span class="rz-dbar-track"><i class="${up ? 'rz-s-over' : 'rz-s-under'}" style="${up ? 'left:50%' : 'right:50%'};width:${w}%"></i>
+      <em style="${up ? `left:calc(50% + ${w}% + 6px)` : `right:calc(50% + ${w}% + 6px)`}">${up ? '▲ +' : '▼ '}${shortMoney(r.diff)}</em></span></div>`;
+  }).join('');
+  return chartCard('Odhad proti oficiálnímu rozpočtu', '▲ dražší než v&nbsp;rozpočtu k&nbsp;hypotéce · ▼ levnější', `<div class="rz-hbars">${body}</div>`);
+}
+
+function chartTop(){
+  const list = items.filter(inBudget).map(it => ({ it, est: itemEstimateTotal(it) || 0 })).filter(x => x.est > 0).sort((a, b) => b.est - a.est).slice(0, 10);
+  if(!list.length) return chartCard('Nejdražší položky', '', '<p class="rz-chart-empty">Zatím žádná položka s&nbsp;cenou.</p>');
+  const max = list[0].est * 1.16;
+  const body = list.map(({ it, est }) => {
+    const c = catOf(it.category), paidIn = Math.min(paidOf(it), est);
+    const t = tip(`<b>${esc(it.name)}</b><br>${c ? c.icon + ' ' + esc(c.name) + '<br>' : ''}Odhad: ${fmtMoney(est)}<br>Zaplaceno: ${fmtMoney(paidOf(it))}`);
+    return `<div class="rz-hbar"${t} data-open="${esc(it.id)}"><span class="rz-hbar-lbl">${c ? c.icon + ' ' : ''}${esc(it.name)}</span>
+      <span class="rz-hbar-track">${paidIn > 0 ? `<i class="rz-s-paid" style="width:${(paidIn / max * 100).toFixed(2)}%"></i>` : ''}<i class="rz-s-rest" style="width:${((est - paidIn) / max * 100).toFixed(2)}%"></i><em>${shortMoney(est)}</em></span></div>`;
+  }).join('');
+  return chartCard('10 nejdražších položek', 'Podle aktuálního odhadu. Klik otevře detail položky.', `<div class="rz-hbars">${body}</div>`, legendPaid);
+}
+
+function allPayments(){
+  const out = [];
+  items.filter(inBudget).forEach(it => paymentsOf(it).forEach(p => out.push({ it, p, amount: Number(p.amount) || 0 })));
+  return out.filter(x => x.amount > 0);
+}
+
+function chartPayments(width){
+  const pays = allPayments();
+  const dated = pays.filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.p.date || '')).sort((a, b) => a.p.date.localeCompare(b.p.date));
+  const undated = pays.length - dated.length;
+  const sub = 'Kumulativně podle data platby – celkem a z toho z hypotéky.';
+  if(!dated.length) return chartCard('Platby v čase', sub, `<p class="rz-chart-empty">Zatím žádná platba s&nbsp;datem. Klikni v&nbsp;tabulce na
+    <b>+ platba</b> u&nbsp;položky a&nbsp;zapiš, kolik a&nbsp;kdy odešlo.</p>`);
+  const H = 250, padL = 64, padR = 18, padT = 18, padB = 30, W = Math.max(300, width);
+  const t0 = new Date(dated[0].p.date).getTime() - 864e5 * 7;
+  const t1 = Math.max(Date.now(), new Date(dated[dated.length - 1].p.date).getTime()) + 864e5 * 3;
+  let cum = 0, cumH = 0;
+  const pts = dated.map(x => { cum += x.amount; if(x.p.src === 'hypo') cumH += x.amount; return { ...x, t: new Date(x.p.date).getTime(), cum, cumH }; });
+  const yMax = cum * 1.12 || 1;
+  const x = t => padL + (t - t0) / (t1 - t0) * (W - padL - padR);
+  const y = v => padT + (1 - v / yMax) * (H - padT - padB);
+  const stepPath = key => {
+    let d = `M${x(t0).toFixed(1)},${y(0).toFixed(1)}`, prev = 0;
+    pts.forEach(p => { d += ` L${x(p.t).toFixed(1)},${y(prev).toFixed(1)} L${x(p.t).toFixed(1)},${y(p[key]).toFixed(1)}`; prev = p[key]; });
+    return { d: d + ` L${x(t1).toFixed(1)},${y(prev).toFixed(1)}`, last: prev };
+  };
+  const all = stepPath('cum'), hyp = stepPath('cumH');
+  const area = all.d + ` L${x(t1).toFixed(1)},${y(0).toFixed(1)} Z`;
+  const ticks = [0, .25, .5, .75, 1].map(f => yMax / 1.12 * f);
+  const grid = ticks.map(v => `<line x1="${padL}" x2="${W - padR}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="rz-grid"/>
+    <text x="${padL - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" class="rz-axis">${shortMoney(v)}</text>`).join('');
+  const months = [];
+  const dm = new Date(t0); dm.setDate(1); dm.setMonth(dm.getMonth() + 1);
+  const span = (t1 - t0) / 864e5, step = span > 900 ? 6 : (span > 420 ? 3 : (span > 160 ? 2 : 1));
+  for(; dm.getTime() < t1; dm.setMonth(dm.getMonth() + step)){
+    months.push(`<text x="${x(dm.getTime()).toFixed(1)}" y="${H - 8}" text-anchor="middle" class="rz-axis">${dm.getMonth() + 1}/${String(dm.getFullYear()).slice(2)}</text>`);
+  }
+  const dots = pts.map(p => `<g${tip(`<b>${esc(p.it.name)}</b><br>${fmtDate(p.p.date, { year:true })}: ${fmtMoney(p.amount)} · ${srcInfo(p.p.src).icon} ${srcInfo(p.p.src).label}${p.p.note ? '<br>' + esc(p.p.note) : ''}<br>Celkem zaplaceno: ${fmtMoney(p.cum)}`)} data-open="${esc(p.it.id)}" data-tab="platby">
+    <circle cx="${x(p.t).toFixed(1)}" cy="${y(p.cum).toFixed(1)}" r="14" class="rz-hit"/>
+    <circle cx="${x(p.t).toFixed(1)}" cy="${y(p.cum).toFixed(1)}" r="4.5" class="rz-dot"/></g>`).join('');
+  const last = pts[pts.length - 1];
+  const svg = `<svg class="rz-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Kumulativní platby, celkem ${fmtMoney(last.cum)}, z hypotéky ${fmtMoney(hyp.last)}">
+    ${grid}<line x1="${padL}" x2="${W - padR}" y1="${y(0)}" y2="${y(0)}" class="rz-base"/>${months.join('')}
+    <path d="${area}" class="rz-area"/>${hyp.last > 0 ? `<path d="${hyp.d}" class="rz-line2"/>` : ''}<path d="${all.d}" class="rz-line"/>${dots}
+    <text x="${Math.min(W - padR, x(last.t) + 8).toFixed(1)}" y="${(y(last.cum) - 10).toFixed(1)}" text-anchor="${x(last.t) > W - 140 ? 'end' : 'start'}" class="rz-endlbl">${fmtMoney(last.cum)}</text>
+  </svg>`;
+  const legend = `<div class="rz-legend"><span><i class="rz-s-paid"></i>Celkem zaplaceno</span>${hyp.last > 0 ? '<span><i class="rz-s-rest"></i>Z hypotéky</span>' : ''}</div>`;
+  return chartCard('Platby v čase', sub + (undated ? ` ${undated} ${undated === 1 ? 'platba nemá' : 'plateb nemá'} datum a&nbsp;v&nbsp;grafu chybí.` : ''), `<div class="rz-svgwrap">${svg}</div>`, legend);
+}
+
+function chartMissing(){
+  const rows = categories.map(catTotals).filter(r => r.noPrice);
+  if(!rows.length) return chartCard('Kde chybí cena', '', '<p class="rz-chart-empty">✅ Všechny položky mají cenu.</p>');
+  const body = rows.map(r => `<div class="rz-miss"><button type="button" class="rz-linkbtn" data-goto-cat="${esc(r.cat.id)}" data-goto-filter="bezceny">${r.cat.icon} ${esc(r.cat.name)}</button>
+    <div>${r.counted.filter(it => !hasPrice(it)).map(it => `<button type="button" class="chip" data-open="${esc(it.id)}">${esc(it.name)}</button>`).join(' ')}</div></div>`).join('');
+  return chartCard('Kde chybí cena', 'Dokud tyhle položky nemají cenu, je celkový odhad podhodnocený.', `<div class="rz-misslist">${body}</div>`);
+}
+
+function renderCharts(){
+  const host = $('viewGrafy');
+  host.innerHTML = `<div class="rz-charts">${chartCategories()}${chartConfidence()}<div class="rz-chart-ph" id="payPh"></div>${chartPlan()}${chartDiff()}${chartTop()}${chartMissing()}</div>`;
+  const ph = $('payPh');
+  const w = ph.getBoundingClientRect().width - 34;
+  ph.outerHTML = chartPayments(w);
+}
+
+/* ---------- pohled: historie změn ---------- */
+function logLine(l, withName){
+  const fl = FIELD_LBL[l.field] || l.field || '';
+  const it = l.item ? items.find(i => i.id === l.item) : null;
+  const name = withName ? (it ? `<button type="button" class="rz-linkbtn" data-open="${esc(it.id)}">${esc(l.name || it.name)}</button>` : `<b>${esc(l.name || '')}</b>`) + ' · ' : '';
+  let what;
+  if(l.field === 'item') what = esc(l.to);
+  else if(l.field === 'payments') what = 'platby: ' + esc(l.to);
+  else if(l.field === 'limits') what = `${esc(l.from)} → <b>${esc(l.to)}</b>`;
+  else what = `${esc(fl)}: <s>${esc(l.from)}</s> → <b>${esc(l.to)}</b>`;
+  const time = new Date(l.ts).toLocaleTimeString('cs-CZ', { hour:'2-digit', minute:'2-digit' });
+  return `<li><time>${time}</time><span>${name}${what}</span><em>${esc(l.by || '?')}</em></li>`;
+}
+function renderHistory(){
+  const host = $('viewHistorie');
+  if(!logs.length){ host.innerHTML = `<p class="rz-chart-empty">Zatím žádné zaznamenané změny. Od teď se tu ukáže každá změna ceny, platby, stavu nebo limitu – kdo ji udělal a&nbsp;kdy.
+    Nahoře vpravo si vyber, kdo jsi (👤), ať je u&nbsp;změn tvoje jméno.</p>`; return; }
+  const days = new Map();
+  logs.forEach(l => { const d = new Date(l.ts).toLocaleDateString('sv-SE'); if(!days.has(d)) days.set(d, []); days.get(d).push(l); });
+  host.innerHTML = `<div class="rz-history">${[...days].map(([d, list]) => `<section><h3>${fmtDate(d, { year:true, weekday:true })}</h3>
+    <ul class="rz-loglist">${list.map(l => logLine(l, true)).join('')}</ul></section>`).join('')}</div>
+    <p class="note">Ukazuje se posledních ${logs.length} změn.</p>`;
+}
+
+/* ---------- detail položky (modální okno) ---------- */
+const itemModal = $('itemModal'), itemBody = $('itemBody');
+let lastFocus = null, itemTab = 'platby';
+
+function openItem(id, tab){
+  const it = items.find(i => i.id === id); if(!it) return;
+  openItemId = id; if(tab) itemTab = tab;
+  if(!itemModal.classList.contains('open')) lastFocus = document.activeElement;
+  renderItem();
+  itemModal.classList.add('open');
+  document.body.style.overflow = 'hidden';
+  if(online() && !choices.length) loadChoices().then(() => openItemId && renderItem());
+}
+function closeItem(){
+  if(!itemModal.classList.contains('open')) return;
+  itemModal.classList.remove('open'); openItemId = null;
+  document.body.style.overflow = '';
+  if(lastFocus && lastFocus.focus) try { lastFocus.focus(); } catch(e){}
+}
+$('itemClose').addEventListener('click', closeItem);
+itemModal.addEventListener('click', e => { if(e.target === itemModal) closeItem(); });
+document.addEventListener('keydown', e => { if(e.key === 'Escape') closeItem(); });
+
+function lastSrc(){
+  const all = allPayments().filter(x => x.p.src).sort((a, b) => String(b.p.date).localeCompare(String(a.p.date)));
+  return all.length ? all[0].p.src : 'hypo';
+}
+
+function renderItem(){
+  const it = items.find(i => i.id === openItemId);
+  if(!it){ closeItem(); return; }
+  const est = itemEstimateTotal(it), paid = paidOf(it), pays = paymentsOf(it);
+  const cat = catOf(it.category);
+  const c = choiceOf(it), v = chosenVariant(c);
+  const sameCat = choices.filter(x => x.budgetCat === it.category);
+  const otherCh = choices.filter(x => x.budgetCat !== it.category);
+  const chOpt = x => `<option value="${esc(x.id)}"${x.id === it.choice ? ' selected' : ''}>${esc(x.title)}${x.status === 'rozhodnuto' ? ' ✓' : (x.status === 'objednano' ? ' 📦' : '')}</option>`;
+  const itemLogs = logs.filter(l => l.item === it.id);
+  const payRows = pays.map(p => `<tr>
+      <td><input type="date" data-k="pay|${esc(p.id)}|date" data-pay="${esc(p.id)}" data-pf="date" value="${esc(p.date || '')}"></td>
+      <td><input type="number" min="0" step="1" data-k="pay|${esc(p.id)}|amount" data-pay="${esc(p.id)}" data-pf="amount" value="${p.amount || ''}" class="num"></td>
+      <td><select data-k="pay|${esc(p.id)}|src" data-pay="${esc(p.id)}" data-pf="src">${PAY_SRC.map(s => `<option value="${s.id}"${(p.src || '') === s.id ? ' selected' : ''}>${s.icon} ${s.label}</option>`).join('')}</select></td>
+      <td><input type="text" data-k="pay|${esc(p.id)}|note" data-pay="${esc(p.id)}" data-pf="note" value="${esc(p.note || '')}" placeholder="záloha, faktura č.…"></td>
+      <td><input type="url" data-k="pay|${esc(p.id)}|link" data-pay="${esc(p.id)}" data-pf="link" value="${esc(p.link || '')}" placeholder="odkaz na fakturu">${p.link ? ` <a href="${esc(p.link)}" target="_blank" rel="noopener" title="Otevřít">🔗</a>` : ''}</td>
+      <td><button type="button" class="rz-icon-btn danger" data-paydel="${esc(p.id)}" title="Smazat platbu" aria-label="Smazat platbu">🗑</button></td>
+    </tr>`).join('');
+  const tabs = [['platby', `💳 Platby${pays.length ? ' (' + pays.length + ')' : ''}`], ['stav', '📌 Stav a plán'], ['vyber', '🧭 Výběr'], ['historie', `🕘 Historie${itemLogs.length ? ' (' + itemLogs.length + ')' : ''}`]];
+  keepFocus(itemBody, () => {
+    itemBody.innerHTML = `
+    <h2 id="itemTitle">${esc(it.name)}</h2>
+    <p class="rz-item-meta">${cat ? cat.icon + ' ' + esc(cat.name) + ' · ' : ''}${it.qty ?? 1} ${esc(it.unit || '')} · odhad <b>${fmtMoney(est)}</b>${
+      itemOfficialTotal(it) != null && itemOfficialTotal(it) !== est ? ` (oficiálně ${fmtMoney(itemOfficialTotal(it))})` : ''} · zaplaceno <b class="rz-paid">${fmtMoney(paid)}</b>${
+      est ? ` · zbývá <b>${fmtMoney(Math.max(0, est - paid))}</b>` : ''}${inBudget(it) ? '' : ' · <span class="rz-over">mimo rozpočet</span>'}</p>
+    <div class="rz-seg rz-seg-sm rz-item-tabs" role="tablist">${tabs.map(([id, l]) => `<button type="button" role="tab" data-itab="${id}" class="${itemTab === id ? 'on' : ''}">${l}</button>`).join('')}</div>
+
+    <div class="rz-itab" ${itemTab === 'platby' ? '' : 'hidden'}>
+      ${pays.length ? `<div class="tablewrap"><table class="rz-paytbl"><colgroup><col style="width:150px"><col style="width:130px"><col style="width:150px"><col><col style="width:210px"><col style="width:44px"></colgroup><thead><tr><th>Datum</th><th class="num">Částka Kč</th><th>Zdroj</th><th>Poznámka</th><th>Faktura</th><th></th></tr></thead>
+        <tbody>${payRows}</tbody>
+        <tfoot><tr class="sum"><td>Celkem</td><td class="num">${fmtMoney(paid)}</td><td colspan="4">${PAY_SRC.map(s => { const sm = pays.filter(p => (p.src || '') === s.id).reduce((a, p) => a + (Number(p.amount) || 0), 0); return sm ? `${s.icon} ${fmtMoney(sm)}` : ''; }).filter(Boolean).join(' · ')}</td></tr></tfoot>
+        </table></div>` : '<p class="rz-chart-empty">Zatím žádná platba.</p>'}
+      <form class="rz-payadd" id="payAdd">
+        <b>+ Nová platba</b>
+        <input type="date" name="date" value="${todayISO()}" aria-label="Datum platby" required>
+        <input type="number" name="amount" min="1" step="1" placeholder="částka Kč" aria-label="Částka" required data-k="payadd|amount" data-keepval="1">
+        <select name="src" aria-label="Zdroj platby">${PAY_SRC.map(s => `<option value="${s.id}"${s.id === lastSrc() ? ' selected' : ''}>${s.icon} ${s.label}</option>`).join('')}</select>
+        <input type="text" name="note" placeholder="poznámka (záloha, doplatek…)" aria-label="Poznámka" data-k="payadd|note" data-keepval="1">
+        <button class="btn primary" type="submit">Přidat platbu</button>
+        ${est && paid < est ? `<button class="btn" type="button" data-payrest="${Math.round(est - paid)}" title="Předvyplnit zbývající částku">doplatek ${fmtMoney(est - paid)}</button>` : ''}
+      </form>
+    </div>
+
+    <div class="rz-itab" ${itemTab === 'stav' ? '' : 'hidden'}>
+      <div class="rz-item-grid">
+        <label><span>Stav ceny</span>${stageSelectHTML(it, 'rz-dlg-in')}
+          <small>💭 odhad = tip · 📨 nabídka = máme cenovou nabídku · ✍️ smlouva / objednáno = cena je závazná. Celé zaplacené položky se označí ✅ samy.</small></label>
+        <label><span>Kdy se bude platit (zbytek)</span><input type="date" class="rz-dlg-in" data-id="${esc(it.id)}" data-field="planDate" value="${esc(it.planDate || '')}">
+          <small>Promítne se do grafu „Plán plateb" – uvidíte, kolik peněz bude potřeba v&nbsp;kterém měsíci.</small></label>
+        <label class="rz-item-wide"><span>Počítá se do rozpočtu</span>
+          <span class="rz-item-check"><input type="checkbox" data-id="${esc(it.id)}" data-field="excluded"${inBudget(it) ? ' checked' : ''}> ${inBudget(it) ? 'ano – je v součtech a limitu' : 'ne – jen pro přehled (varianta, nápad, mimo stavbu)'}</span></label>
+      </div>
+    </div>
+
+    <div class="rz-itab" ${itemTab === 'vyber' ? '' : 'hidden'}>
+      <p class="rz-item-help">Napoj položku na rozhodnutí ze stránky <a href="vybery.html">🧭 Výběry a&nbsp;rozhodnutí</a> (třeba okna, kuchyň, krytina).
+        Až bude vybraná varianta, jedním klikem převezmeš její cenu do odhadu.</p>
+      <label class="rz-item-wide"><span>Napojený výběr</span>
+        <select class="rz-dlg-in" data-id="${esc(it.id)}" data-field="choice"><option value="">— nenapojeno —</option>
+          ${sameCat.length ? `<optgroup label="Ze stejné kategorie">${sameCat.map(chOpt).join('')}</optgroup>` : ''}
+          ${otherCh.length ? `<optgroup label="Ostatní výběry">${otherCh.map(chOpt).join('')}</optgroup>` : ''}
+        </select></label>
+      ${!choices.length ? `<p class="rz-chart-empty">${online() ? 'Výběry se načítají… (nebo zatím žádné nejsou)' : 'Výběry jsou dostupné jen online.'}</p>` : ''}
+      ${c ? `<div class="rz-choice">
+        <b>${esc(c.title)}</b> <span class="chip ${c.status === 'objednano' ? 'ok' : (c.status === 'rozhodnuto' ? 'acc' : 'warn')}">${c.status === 'objednano' ? '📦 objednáno' : (c.status === 'rozhodnuto' ? '✓ rozhodnuto' : '🤔 vybírá se')}</span>
+        <ul>${(c.variants || []).map(x => `<li class="${x.id === c.chosen ? 'chosen' : ''}"><span>${x.id === c.chosen ? '✅ ' : ''}${esc(x.name || '')}</span><b>${num(x.price) != null ? fmtMoney(x.price) : '–'}</b>
+          ${num(x.price) != null ? `<button type="button" class="btn" data-takeprice="${esc(x.id)}">↧ převzít cenu</button>` : ''}</li>`).join('') || '<li>Zatím žádné varianty.</li>'}</ul>
+        ${v && num(v.price) != null ? `<p class="rz-item-help">Převzetí nastaví <b>Kč/j. odhad</b> = ${fmtMoney(v.price)} ÷ množství (${it.qty ?? 1}) a&nbsp;stav na ${c.status === 'objednano' ? '✍️ smlouva / objednáno' : '📨 nabídka'}.</p>` : ''}
+      </div>` : ''}
+    </div>
+
+    <div class="rz-itab" ${itemTab === 'historie' ? '' : 'hidden'}>
+      ${itemLogs.length ? `<ul class="rz-loglist">${itemLogs.map(l => logLine({ ...l, ts:l.ts }, false).replace('<time>', `<time title="${new Date(l.ts).toLocaleString('cs-CZ')}">${fmtDate(new Date(l.ts).toLocaleDateString('sv-SE'))} `)).join('')}</ul>`
+        : '<p class="rz-chart-empty">U této položky zatím nejsou zaznamenané změny (historie se zapisuje od nasazení této funkce).</p>'}
+    </div>`;
+  });
+}
+
+function payDesc(p){ return `${fmtMoney(p.amount)}${p.date ? ' (' + fmtDate(p.date, { year:true }) + ')' : ''} · ${srcInfo(p.src).label}`; }
+function savePayments(it, list, text){ return updateItem(it.id, paymentsPatch(list), text); }
+
+itemBody.addEventListener('click', async e => {
+  const t = e.target.closest('[data-itab]');
+  if(t){ itemTab = t.dataset.itab; renderItem(); return; }
+  const it = items.find(i => i.id === openItemId); if(!it) return;
+  const del = e.target.closest('[data-paydel]');
+  if(del){
+    const p = paymentsOf(it).find(x => x.id === del.dataset.paydel); if(!p) return;
+    if(!confirm('Smazat platbu ' + payDesc(p) + '?')) return;
+    await savePayments(it, paymentsOf(it).filter(x => x.id !== p.id), 'smazána ' + payDesc(p));
+    return;
+  }
+  const rest = e.target.closest('[data-payrest]');
+  if(rest){ const f = $('payAdd'); f.amount.value = rest.dataset.payrest; f.amount.focus(); return; }
+  const tp = e.target.closest('[data-takeprice]');
+  if(tp){
+    const c = choiceOf(it); const x = c && (c.variants || []).find(v => v.id === tp.dataset.takeprice); if(!x) return;
+    const q = Number(it.qty) || 1;
+    const patch = { priceUnoff: Math.round(Number(x.price) / q) };
+    if((it.stage || 'odhad') === 'odhad' || c.status === 'objednano') patch.stage = c.status === 'objednano' ? 'smlouva' : 'nabidka';
+    await updateItem(it.id, patch);
+  }
+});
+itemBody.addEventListener('submit', async e => {
+  if(e.target.id !== 'payAdd') return;
+  e.preventDefault();
+  const it = items.find(i => i.id === openItemId); if(!it) return;
+  const f = e.target, amount = Number(f.amount.value);
+  if(!(amount > 0)) { f.amount.focus(); return; }
+  const p = { id:'', date: f.date.value || todayISO(), amount, src: f.src.value, note: f.note.value.trim(), link:'' };
+  f.amount.value = ''; f.note.value = '';
+  await savePayments(it, [...paymentsOf(it), p], 'přidána ' + payDesc(p));
+});
+itemBody.addEventListener('change', async e => {
+  const el = e.target;
+  const it = items.find(i => i.id === openItemId); if(!it) return;
+  if(el.dataset.pay){
+    const list = paymentsOf(it).map(p => ({ ...p }));
+    const p = list.find(x => x.id === el.dataset.pay); if(!p) return;
+    const before = payDesc(p);
+    const f = el.dataset.pf;
+    p[f] = f === 'amount' ? (Number(el.value) || 0) : el.value.trim();
+    await savePayments(it, list, f === 'note' || f === 'link' ? null : `upravena ${before} → ${payDesc(p)}`);
+    return;
+  }
+  if(el.dataset.id && el.dataset.field) handleFieldChange(el);
+});
+
+/* ---------- export a tisk ---------- */
+function download(name, text, type){
+  const blob = new Blob(['﻿' + text], { type });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+const csvCell = v => { if(v == null) return ''; if(typeof v === 'number') return String(Math.round(v * 100) / 100).replace('.', ','); const s = String(v); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const csv = rows => rows.map(r => r.map(csvCell).join(';')).join('\r\n');
+function exportItems(){
+  const rows = [['Kategorie', 'Položka', 'V rozpočtu', 'Stav ceny', 'Množství', 'Jednotka', 'Kč/j. oficiální', 'Kč/j. odhad', 'Celkem oficiální', 'Celkem odhad',
+    'Zaplaceno', 'Z hypotéky', 'Z vlastních', 'Zbývá zaplatit', 'Plánovaná platba', 'Poznámka', 'Odkaz']];
+  categories.forEach(cat => items.filter(i => i.category === cat.id).forEach(it => {
+    const pays = paymentsOf(it), sm = s => pays.filter(p => p.src === s).reduce((a, p) => a + (Number(p.amount) || 0), 0);
+    rows.push([cat.name, it.name, inBudget(it) ? 'ano' : 'ne', isPaidFull(it) ? 'Zaplaceno' : stageInfo(it.stage).label, it.qty ?? 1, it.unit || '',
+      it.priceOff, it.priceUnoff, itemOfficialTotal(it), itemEstimateTotal(it), paidOf(it) || null, sm('hypo') || null, sm('vlastni') || null,
+      remainingOf(it) || null, it.planDate || '', it.note || '', it.link || '']);
+  }));
+  download(`rozpocet-${todayISO()}.csv`, csv(rows), 'text/csv;charset=utf-8');
+}
+function exportPayments(){
+  const rows = [['Datum', 'Položka', 'Kategorie', 'Částka Kč', 'Zdroj', 'Poznámka', 'Faktura']];
+  const list = [];
+  items.forEach(it => paymentsOf(it).forEach(p => list.push({ it, p })));
+  list.sort((a, b) => String(a.p.date).localeCompare(String(b.p.date)));
+  list.forEach(({ it, p }) => rows.push([p.date || '', it.name, (catOf(it.category) || {}).name || '', Number(p.amount) || 0, srcInfo(p.src).label, p.note || '', p.link || '']));
+  download(`rozpocet-platby-${todayISO()}.csv`, csv(rows), 'text/csv;charset=utf-8');
+}
+function printBudget(){
+  const G = grandTotals(), L = lim();
+  const pa = $('printArea');
+  const catRows = categories.map(catTotals).map(r => `<tr><td>${r.cat.icon} ${esc(r.cat.name)}</td><td class="n">${fmtMoney(r.off)}</td><td class="n">${fmtMoney(r.est)}</td><td class="n">${fmtMoney(r.paid)}</td><td class="n">${fmtMoney(r.rest)}</td></tr>`).join('');
+  const itemTables = categories.map(cat => {
+    const list = items.filter(i => i.category === cat.id && inBudget(i)); if(!list.length) return '';
+    return `<h2>${cat.icon} ${esc(cat.name)}</h2><table><tr><th>Položka</th><th>Množství</th><th>Stav</th><th class="n">Odhad</th><th class="n">Zaplaceno</th><th>Plán platby</th></tr>
+      ${list.map(it => `<tr><td>${esc(it.name)}${it.note ? `<br><small>${esc(it.note)}</small>` : ''}</td><td>${it.qty ?? 1} ${esc(it.unit || '')}</td><td>${isPaidFull(it) ? 'zaplaceno' : stageInfo(it.stage).label}</td>
+        <td class="n">${fmtMoney(itemEstimateTotal(it))}</td><td class="n">${paidOf(it) ? fmtMoney(paidOf(it)) : '–'}</td><td>${it.planDate ? fmtDate(it.planDate, { year:true }) : ''}</td></tr>`).join('')}</table>`;
+  }).join('');
+  pa.innerHTML = `<h1>Rozpočet stavby RD Modřice</h1><p>Stav k ${fmtDate(todayISO(), { year:true })}</p>
+    <table class="kv"><tr><td>Oficiální rozpočet</td><td class="n">${fmtMoney(G.off)}</td><td>Aktuální odhad</td><td class="n"><b>${fmtMoney(G.est)}</b></td></tr>
+      <tr><td>Zaplaceno</td><td class="n">${fmtMoney(G.paid)}</td><td>Zbývá zaplatit</td><td class="n">${fmtMoney(Math.max(0, G.est - G.paid))}</td></tr>
+      ${L.set ? `<tr><td>Hypotéka</td><td class="n">${fmtMoney(L.mortgage || 0)} (vyčerpáno ${fmtMoney(G.hypo)})</td><td>Vlastní prostředky</td><td class="n">${fmtMoney(L.own || 0)}</td></tr>
+      <tr><td>Celkový limit</td><td class="n">${fmtMoney(L.total)}</td><td>${G.reserve ? 'Odhad s rezervou ' + fmtPct(L.reservePct) + ' %' : 'Volné do limitu'}</td><td class="n">${G.reserve ? fmtMoney(G.need) + ' · ' : ''}${L.total - G.need < 0 ? 'přes limit o ' + fmtMoney(G.need - L.total) : 'volné ' + fmtMoney(L.total - G.need)}</td></tr>` : ''}
+    </table>
+    <h2>Souhrn kategorií</h2><table><tr><th>Kategorie</th><th class="n">Oficiální</th><th class="n">Odhad</th><th class="n">Zaplaceno</th><th class="n">Zbývá</th></tr>${catRows}</table>
+    ${itemTables}`;
+  document.body.classList.add('rz-printing');
+  const done = () => { document.body.classList.remove('rz-printing'); removeEventListener('afterprint', done); };
+  addEventListener('afterprint', done);
+  setTimeout(() => { window.print(); setTimeout(done, 1000); }, 50);
+}
+document.querySelector('.rz-export').addEventListener('click', e => {
+  const b = e.target.closest('[data-export]'); if(!b) return;
+  e.currentTarget.open = false;
+  if(b.dataset.export === 'items') exportItems();
+  else if(b.dataset.export === 'payments') exportPayments();
+  else printBudget();
+});
+document.addEventListener('click', e => { const d = document.querySelector('.rz-export'); if(d.open && !d.contains(e.target)) d.open = false; });
+
+/* ---------- výběry (jen čtení, REST) ---------- */
+async function loadChoices(){
+  try {
+    choices = online() ? await listDocs('vybery', ['title', 'status', 'variants', 'chosen', 'budgetCat']) : localList('rdmodrice-vybery-v1');
+  } catch(e){ choices = localList('rdmodrice-vybery-v1'); }
+  choices.sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'cs'));
+}
+
+/* ---------- přepínání pohledů ---------- */
+function render(){
+  tips = [];
+  renderStats();
+  renderMeter();
+  syncLimitInputs();
+  if(view === 'tabulka') renderTable();
+  else if(view === 'souhrn') renderSummary();
+  else if(view === 'grafy') renderCharts();
+  else renderHistory();
+  if(openItemId) renderItem();
+}
+function applyViewVisibility(){
+  document.querySelectorAll('[data-view]').forEach(b => { const on = b.dataset.view === view; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  $('viewTabulka').hidden = view !== 'tabulka'; $('viewSouhrn').hidden = view !== 'souhrn';
+  $('viewGrafy').hidden = view !== 'grafy'; $('viewHistorie').hidden = view !== 'historie';
+  $('tableFilters').hidden = view !== 'tabulka';
+}
+function setView(v){
+  if(!VIEWS.includes(v)) v = 'tabulka';
+  view = v;
+  try { localStorage.setItem(VIEW_KEY, v); } catch(e){}
+  const u = new URL(location.href);
+  if(v === 'tabulka') u.searchParams.delete('pohled'); else u.searchParams.set('pohled', v);
+  history.replaceState(null, '', u.pathname + u.search + u.hash);
+  applyViewVisibility();
+  tipEl.hidden = true;
+  render();
+}
+function setFilter(f){
+  filter = f;
+  document.querySelectorAll('#flt [data-f]').forEach(b => b.classList.toggle('on', b.dataset.f === f));
+}
+document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+$('flt').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if(b){ setFilter(b.dataset.f); render(); } });
+$('q').addEventListener('input', () => { query = fold($('q').value.trim()); render(); });
+
+// odkazy „otevřít kategorii / ukázat položky / detail položky" ze souhrnu, grafů, měřáku a tabulky
+document.addEventListener('click', e => {
+  const o = e.target.closest('[data-open]');
+  if(o && !itemBody.contains(o)){ e.preventDefault(); openItem(o.dataset.open, o.dataset.tab || null); return; }
+  const g = e.target.closest('[data-goto-cat], [data-goto-filter]');
+  if(!g) return;
+  if(g.dataset.gotoFilter){ setFilter(g.dataset.gotoFilter); if(g.dataset.gotoFilter === 'vse'){ query = ''; $('q').value = ''; } }
+  else if(filtering()){ setFilter('vse'); query = ''; $('q').value = ''; }
+  setView('tabulka');
+  const target = g.dataset.gotoCat ? document.getElementById('cat-' + g.dataset.gotoCat) : $('tableFilters');
+  if(target) target.scrollIntoView({ behavior:'smooth', block:'start' });
+});
+
+let rzT = null, lastW = innerWidth;
+addEventListener('resize', () => {
+  if(view !== 'grafy' || innerWidth === lastW) return;
+  lastW = innerWidth; clearTimeout(rzT); rzT = setTimeout(render, 150);
+});
+
+{
+  let v = new URLSearchParams(location.search).get('pohled');
+  if(!VIEWS.includes(v)){ try { v = localStorage.getItem(VIEW_KEY); } catch(e){} }
+  view = VIEWS.includes(v) ? v : 'tabulka';
+  applyViewVisibility();
+  setFilter('vse');
+  renderWho();
+}
+
+/* --- backend --- */
+backend = await createBudgetStore({
+  onItems: (list) => { items = list; render(); },
+  onCategories: (list) => { categories = list; render(); },
+  onLimits: (obj) => { limits = obj; render(); },
+  onLog: (list) => { logs = list; if(view === 'historie' || openItemId) render(); },
+  onStatus: (kind, html) => {
+    setStatus(kind, html);
+    footEl.textContent = kind === 'ok'
+      ? 'Rozpočet, limity, platby i historie změn se ukládají do sdílené online databáze (Firebase) a aktualizují se všem v reálném čase.'
+      : 'Rozpočet se zatím ukládá jen v tomto prohlížeči.';
+  }
+});
+loadChoices().then(() => render());
+
+/* --- úprava polí (uloží se při opuštění pole / Enter) --- */
+function handleFieldChange(el){
+  const id = el.dataset.id, field = el.dataset.field;
+  let val = el.value;
+  if(field === 'excluded') return updateItem(id, { excluded: !el.checked });
+  if(field === 'qty'){ val = val === '' ? 1 : Number(val); if(!isFinite(val)) val = 1; }
+  else if(field === 'priceOff' || field === 'priceUnoff'){ val = val === '' ? null : Number(val); if(val != null && !isFinite(val)) val = null; }
+  else if(field === 'planDate' || field === 'choice'){ val = val || null; }
+  else { val = val.trim(); }
+  return updateItem(id, { [field]: val });
+}
+rootEl.addEventListener('change', e => {
+  const el = e.target;
+  if(!el.matches('input[data-id][data-field], select[data-id][data-field]')) return;
+  handleFieldChange(el);
+});
+
+rootEl.addEventListener('keydown', e => {
+  if(e.key !== 'Enter') return;
+  const el = e.target;
+  if(el.matches('input[data-addcat]')){
+    e.preventDefault();
+    const name = el.value.trim(); if(!name) return;
+    const catId = el.dataset.addcat;
+    backend.addItem({ category:catId, name, qty:1, unit:'', priceOff:null, priceUnoff:null, note:'', link:null, ts:Date.now() })
+      .then(() => log({ item:'', name, field:'item', to:'přidána položka do „' + ((catOf(catId) || {}).name || '') + '“' }))
+      .catch(err => { console.error(err); alert('Přidání položky se nepodařilo.'); });
+    el.value = '';
+  } else if(el.matches('input[data-id]')){
+    el.blur();
+  }
+});
+
+/* --- kliknutí: smazat položku, přejmenovat/smazat kategorii, natáhnout cenu --- */
+rootEl.addEventListener('click', async e => {
+  const del = e.target.closest('[data-delitem]');
+  if(del){
+    const it = items.find(i => i.id === del.dataset.delitem);
+    if(it && confirm('Smazat položku „' + it.name + '“?' + (paidOf(it) ? '\nPozor: má zapsané platby ' + fmtMoney(paidOf(it)) + '.' : ''))){
+      backend.removeItem(it.id).then(() => log({ item:'', name:it.name, field:'item', to:'smazána položka (odhad ' + fmtMoney(itemEstimateTotal(it)) + ')' }))
+        .catch(err => { console.error(err); alert('Smazání se nepodařilo.'); });
+    }
+    return;
+  }
+  const ren = e.target.closest('[data-rencat]');
+  if(ren){
+    const cat = categories.find(c => c.id === ren.dataset.rencat); if(!cat) return;
+    const name = prompt('Nový název kategorie:', cat.name);
+    if(name && name.trim() && name.trim() !== cat.name){
+      const list = categories.map(c => c.id === cat.id ? { ...c, name:name.trim() } : c);
+      backend.saveCategories(list).catch(err => { console.error(err); alert('Přejmenování se nepodařilo.'); });
+    }
+    return;
+  }
+  const del2 = e.target.closest('[data-delcat]');
+  if(del2){
+    const catId = del2.dataset.delcat;
+    if(items.some(i => i.category === catId)){
+      alert('Nejdřív přesuň nebo smaž všechny položky v této kategorii (přesuneš je výběrem jiné kategorie u položky).');
+      return;
+    }
+    if(!confirm('Smazat prázdnou kategorii?')) return;
+    backend.saveCategories(categories.filter(c => c.id !== catId)).catch(err => { console.error(err); alert('Smazání se nepodařilo.'); });
+    return;
+  }
+  const fb = e.target.closest('[data-fetch]');
+  if(fb){
+    const it = items.find(i => i.id === fb.dataset.fetch); if(!it || !it.link) return;
+    const orig = fb.textContent;
+    fb.disabled = true; fb.textContent = '…';
+    try {
+      const price = await fetchPriceFromLink(it.link);
+      await updateItem(it.id, { priceUnoff:price });
+    } catch(err){
+      alert('Cenu se nepodařilo načíst automaticky (' + (err && err.message ? err.message : 'chyba') + '). Zadej ji prosím ručně.');
+    } finally {
+      fb.disabled = false; fb.textContent = orig;
+    }
+  }
+});
+
+/* --- nová kategorie --- */
+function addCategory(){
+  const input = $('newCatName');
+  const name = input.value.trim(); if(!name) return;
+  const id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  backend.saveCategories([...categories, { id, name, icon:'📦' }])
+    .catch(err => { console.error(err); alert('Přidání kategorie se nepodařilo.'); });
+  input.value = '';
+}
+$('addCatBtn').addEventListener('click', addCategory);
+$('newCatName').addEventListener('keydown', e => { if(e.key === 'Enter') addCategory(); });
