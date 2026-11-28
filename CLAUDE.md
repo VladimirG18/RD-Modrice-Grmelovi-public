@@ -80,16 +80,24 @@ Před pushem lokálně ověř (nejlépe v prohlížeči přes Playwright, viz §
   „Vrátit". `?skupina=<název>` skočí na skupinu. Stránky `pripojky-*.html` ukazují svou skupinu živě přes
   `mountGroupTasks` (statické položky v HTML jsou jen záloha a pro vyhledávání; pevné pořadí, ať odškrtnutý
   úkol neuskočí). Úkoly s `phase` se ukazují i v detailu fáze na Postupu stavby, souhrn na úvodní stránce.
-- `rozpocet.html` – sdílený rozpočet (`assets/rozpocet.js`). Položka má navíc `paid` (Kč zaplaceno celkem)
-  a `paidDate` (při prvním zadání platby se doplní dnešek). Souhrny: zaplaceno, zbývá zaplatit (dle odhadu).
+- `rozpocet.html` – sdílený rozpočet; data `assets/rozpocet.js`, logika stránky `assets/rozpocet-page.js`.
+  Položka má **platby** `payments:[{id,date,amount,src:'hypo'|'vlastni'|'',note,link}]` (víc záloh, zdroj hypotéka/vlastní);
+  `paid` + `paidDate` se z nich dopočítávají (`paymentsPatch`) kvůli Přehledu a starším datům – starší položka jen s `paid`
+  se tváří jako jedna platba (`paymentsOf`) a při první úpravě se převede. Dále `stage` (`odhad`/`nabidka`/`smlouva`,
+  „zaplaceno" se odvodí z plateb), `planDate` (kdy se bude platit zbytek → graf Plán plateb) a `choice` (id z kolekce
+  `vybery`; v detailu „↧ převzít cenu" vybrané varianty do Kč/j. odhad). Detail položky = modál se záložkami Platby /
+  Stav a plán / Výběr / Historie. **Historie změn** v kolekci `rozpocet_log` `{item,name,field,from,to,by,ts}` (posledních 400;
+  zapisuje `updateItem` v rozpocet-page.js, jméno z 👤 výběru = `rdmodrice-board-author`), pohled 🕘 Historie.
+  Limity mají i `reservePct` (rezerva v % z odhadu, počítá se do limitu i na Přehledu). Export: CSV položek, CSV plateb
+  (UTF-8 s BOM, středník) a tisk / PDF (`#printArea` + `body.rz-printing`). Souhrny: zaplaceno, zbývá zaplatit (dle odhadu).
   Na mobilu (≤720 px) se tabulka přestaví na karty čistě v CSS (`td[data-label]`).
   Stránka je přes **celou šířku okna** (`.content.full` + `body.page-full` roztáhne i hlavičku). Nahoře panel
   **Financování a limity**: hypotéka + vlastní (volné) prostředky = celkový limit (zadání celkového limitu dopočte
   vlastní), sdíleně v `rozpocet_meta/limity` `{mortgage, own, by, ts}` (lokálně `rdmodrice-rozpocet-limits-v1`);
   měřák odhad vs. limit, rezerva / přes limit, kolik pokryje hypotéka a kolik jde z vlastních. Přepínač pohledů
-  (`?pohled=tabulka|souhrn|grafy`, pamatuje si `rdmodrice-rozpocet-pohled`): Tabulka (+ hledání a filtr vše/bez ceny/
-  nezaplacené/zaplacené), Souhrn kategorií, Grafy (kategorie zaplaceno/zbývá, odhad vs. oficiální, platby v čase,
-  top 10 položek, kde chybí cena) – vlastní HTML/SVG bez knihovny, tooltipy `data-tip`. Rezerva do limitu je i na Přehledu.
+  (`?pohled=tabulka|souhrn|grafy|historie`, pamatuje si `rdmodrice-rozpocet-pohled`): Tabulka (+ hledání a filtr vše/bez ceny/
+  nezaplacené/zaplacené), Souhrn kategorií, Grafy (kategorie zaplaceno/zbývá, jistota rozpočtu podle stavu, platby v čase
+  celkem + z hypotéky, plán plateb po měsících, odhad vs. oficiální, top 10 položek, kde chybí cena) – vlastní HTML/SVG bez knihovny, tooltipy `data-tip`. Rezerva do limitu je i na Přehledu.
   Položku jde přepínačem u názvu **vypnout z rozpočtu** (`excluded:true`, helper `inBudget` v `rozpocet.js`) – zůstane
   v tabulce (šrafovaná, filtr „Mimo rozpočet"), ale nepočítá se do součtů, limitu, grafů, Přehledu ani součtu fáze na Postupu stavby.
 - `assets/store.js` – **obecné sdílené úložiště jedné kolekce** (Firestore realtime + fallback localStorage,
@@ -187,7 +195,7 @@ dopiš do `PAGES` v `assets/search.js`.
 - Config: `assets/firebase-config.js` (projekt `rd-modrice-e9477`). apiKey je
   **veřejný** (běžné pro web SDK; bezpečnost řeší pravidla Firestore, ne skrývání).
 - Kolekce Firestore: `poznamky`, `vizualizace`, `inspirace`, **`pozadavky`**, `rozpocet`,
-  `rozpocet_meta` (`kategorie`, `limity`), `harmonogram_faze`, `harmonogram_kroky`, **`ukoly`** (+ `ukoly_meta/seed`), `denik`, `kontakty`
+  `rozpocet_meta` (`kategorie`, `limity`), `rozpocet_log` (historie změn rozpočtu), `harmonogram_faze`, `harmonogram_kroky`, **`ukoly`** (+ `ukoly_meta/seed`), `denik`, `kontakty`
   (+ `kontakty_meta/seed`), `vybery`, `vady` (+ `vady_foto`), **`fotky`** (+ `fotky_plne` s plnými fotkami
   a `fotky_meta/seed` jako značka, že se úvodní fotky ze složky v repu už založily).
   Pozor při čtení přes REST: pole `thumb`/`img`/`images` jsou obrázky – vybírej pole

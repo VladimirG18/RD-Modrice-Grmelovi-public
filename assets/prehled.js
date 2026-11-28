@@ -92,9 +92,10 @@ function renderBudget([items, limits]){
   });
   const diff = est - off;
   const limTotal = limits ? (Number(limits.mortgage) || 0) + (Number(limits.own) || 0) : 0;
-  const reserve = limTotal - est;
+  const resPct = limits && isFinite(Number(limits.reservePct)) ? Number(limits.reservePct) : 0;
+  const reserve = limTotal - est * (1 + resPct / 100);   // volné do limitu po započtení rezervy
   const limTxt = limTotal > 0 ? ` · <span class="${reserve < 0 ? 'rz-over' : 'rz-under'}">${reserve < 0
-    ? `přes limit o ${esc(fmtMoney(-reserve))}` : `rezerva do limitu ${esc(fmtMoney(reserve))}`}</span>` : '';
+    ? `přes limit o ${esc(fmtMoney(-reserve))}` : `volné do limitu ${esc(fmtMoney(reserve))}${resPct ? ' (s rezervou ' + String(resPct).replace('.', ',') + ' %)' : ''}`}</span>` : '';
   tile('nowBudget', `<span class="now-tile-ic">💰</span>
     <span class="now-tile-main"><b>${esc(fmtMoney(est))}</b>
     <small>rozpočet (aktuální odhad)${limTxt}${paid ? ` · zaplaceno ${esc(fmtMoney(paid))}` : ''}${
@@ -189,7 +190,7 @@ async function init(){
       () => on ? listDocs('rozpocet', ['qty','priceOff','priceUnoff','paid','excluded']) : Promise.reject(new Error('offline')),
       () => localList('rdmodrice-rozpocet-items-v1')),
     tryPart(
-      () => on ? getDocsById('rozpocet_meta', ['limity'], ['mortgage', 'own']).then(d => d[0] || null) : Promise.reject(new Error('offline')),
+      () => on ? getDocsById('rozpocet_meta', ['limity'], ['mortgage', 'own', 'reservePct']).then(d => d[0] || null) : Promise.reject(new Error('offline')),
       localLimits),
   ]).then(renderBudget);
 
