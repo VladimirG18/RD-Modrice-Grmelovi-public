@@ -108,6 +108,7 @@
         <button type="button" data-f="bezceny">Bez ceny</button>
         <button type="button" data-f="nezaplaceno">Nezaplacené</button>
         <button type="button" data-f="zaplaceno">Zaplacené</button>
+        <button type="button" data-f="mimo" title="Položky vypnuté z rozpočtu">Mimo rozpočet</button>
       </div>
     </div>
   </div>
@@ -119,7 +120,8 @@
     když se nepovede, doplň cenu ručně. Do sloupce <b>Zaplaceno</b> piš, kolik Kč za položku už odešlo
     (u&nbsp;záloh součet); datum platby se při prvním zadání doplní dnešní, jde ho přepsat. Položku přidáš na konci tabulky dané kategorie, kategorii přesuneš
     výběrem v&nbsp;posledním sloupci, novou kategorii přidáš úplně dole. Limity nahoře (hypotéka, vlastní prostředky)
-    se ukládají sdíleně pro celou rodinu; celkový limit jde zadat i&nbsp;přímo – vlastní prostředky se pak dopočítají.</p></details>
+    se ukládají sdíleně pro celou rodinu. Přepínačem <b>„v&nbsp;rozpočtu"</b> u&nbsp;názvu položky ji můžeš vypnout –
+    zůstane v&nbsp;seznamu (třeba jako varianta, nápad nebo věc placená mimo stavbu), ale nezapočítá se do součtů, limitu ani grafů; celkový limit jde zadat i&nbsp;přímo – vlastní prostředky se pak dopočítají.</p></details>
 
     <div id="root"></div>
 
@@ -143,7 +145,7 @@
 </footer>
 
 <script type="module">
-import { createBudgetStore, esc, fmtMoney, itemOfficialTotal, itemEstimateTotal, fetchPriceFromLink }
+import { createBudgetStore, esc, fmtMoney, itemOfficialTotal, itemEstimateTotal, fetchPriceFromLink, inBudget }
   from './assets/rozpocet.js';
 import { myName, fold, fmtDate } from './assets/store.js';
 
@@ -170,14 +172,16 @@ function shortMoney(n){
 
 function grandTotals(){
   let off = 0, est = 0, paid = 0, noPrice = 0;
-  items.forEach(it => { off += itemOfficialTotal(it) || 0; est += itemEstimateTotal(it) || 0; paid += paidOf(it); if(!hasPrice(it)) noPrice++; });
-  return { off, est, paid, noPrice };
+  const ex = items.filter(it => !inBudget(it));
+  items.filter(inBudget).forEach(it => { off += itemOfficialTotal(it) || 0; est += itemEstimateTotal(it) || 0; paid += paidOf(it); if(!hasPrice(it)) noPrice++; });
+  return { off, est, paid, noPrice, exN: ex.length, exEst: ex.reduce((s, it) => s + (itemEstimateTotal(it) || 0), 0) };
 }
 function catTotals(cat){
   const list = items.filter(i => i.category === cat.id);
+  const counted = list.filter(inBudget);
   let off = 0, est = 0, paid = 0, noPrice = 0;
-  list.forEach(it => { off += itemOfficialTotal(it) || 0; est += itemEstimateTotal(it) || 0; paid += paidOf(it); if(!hasPrice(it)) noPrice++; });
-  return { cat, list, off, est, paid, noPrice, rest: Math.max(0, est - paid) };
+  counted.forEach(it => { off += itemOfficialTotal(it) || 0; est += itemEstimateTotal(it) || 0; paid += paidOf(it); if(!hasPrice(it)) noPrice++; });
+  return { cat, list, counted, exN: list.length - counted.length, off, est, paid, noPrice, rest: Math.max(0, est - paid) };
 }
 function lim(){
   const mortgage = num(limits && limits.mortgage), own = num(limits && limits.own);
@@ -278,7 +282,7 @@ function renderMeter(){
 }
 
 function renderStats(){
-  const { off, est, paid, noPrice } = grandTotals();
+  const { off, est, paid, noPrice, exN, exEst } = grandTotals();
   const pct = est > 0 ? Math.min(100, paid / est * 100) : 0;
   const diff = est - off;
   const diffCls = diff > 0 ? 'rz-over' : (diff < 0 ? 'rz-under' : '');
@@ -289,11 +293,14 @@ function renderStats(){
     <div class="stat"><b class="rz-paid">${fmtMoney(paid)}</b><span>Zaplaceno${est > 0 && paid > 0 ? ` · ${pctTxt(paid, est)} odhadu` : ''}</span>
       <div class="rz-paidbar" aria-hidden="true"><i style="width:${pct.toFixed(1)}%"></i></div></div>
     <div class="stat"><b>${fmtMoney(Math.max(0, est - paid))}</b><span>Zbývá zaplatit (dle odhadu)</span></div>
-    <div class="stat"><b>${items.length}</b><span>položek v ${categories.length} kategoriích${noPrice ? ` · <span class="rz-over">${noPrice} bez ceny</span>` : ''}</span></div>`;
+    <div class="stat"><b>${items.length - exN}</b><span>položek v rozpočtu (${categories.length} kategorií)${noPrice ? ` · <span class="rz-over">${noPrice} bez ceny</span>` : ''}${
+      exN ? ` · <button type="button" class="rz-linkbtn" data-goto-filter="mimo" title="Položky vypnuté z rozpočtu${exEst ? ' – dohromady ' + fmtMoney(exEst) : ''}">${exN} mimo rozpočet</button>` : ''}</span></div>`;
 }
 
 /* ---------- pohled: tabulka ---------- */
 function matches(it){
+  if(filter === 'mimo') { if(inBudget(it)) return false; }
+  else if(filter !== 'vse' && !inBudget(it)) return false;
   if(filter === 'bezceny' && hasPrice(it)) return false;
   if(filter === 'nezaplaceno'){ const e = itemEstimateTotal(it); if(!(e > 0) || paidOf(it) >= e) return false; }
   if(filter === 'zaplaceno' && !(paidOf(it) > 0)) return false;
@@ -319,9 +326,15 @@ function rowHTML(it){
   }
   const link = it.link || '';
   const paidFull = it.paid != null && est != null && Number(it.paid) >= est && est > 0;
-  return `<tr data-item="${esc(it.id)}"${paidFull ? ' class="rz-row-paid"' : ''}>
+  const on = inBudget(it);
+  const cls = [paidFull && on ? 'rz-row-paid' : '', on ? '' : 'rz-row-off'].filter(Boolean).join(' ');
+  return `<tr data-item="${esc(it.id)}"${cls ? ` class="${cls}"` : ''}>
     <td class="rz-c-name" data-label="Položka">
-      <input type="text" class="rz-name" data-id="${esc(it.id)}" data-field="name" value="${esc(it.name)}" title="${esc(it.name)}" placeholder="Název položky">
+      <div class="rz-namerow">
+        <label class="rz-incl" title="${on ? 'Počítá se do rozpočtu – kliknutím vypneš' : 'Nepočítá se do rozpočtu – kliknutím zapneš'}">
+          <input type="checkbox" data-id="${esc(it.id)}" data-field="excluded"${on ? ' checked' : ''} aria-label="Počítat do rozpočtu">${on ? '' : '<span>mimo rozpočet</span>'}</label>
+        <input type="text" class="rz-name" data-id="${esc(it.id)}" data-field="name" value="${esc(it.name)}" title="${esc(it.name)}" placeholder="Název položky">
+      </div>
       <input type="text" class="rz-note-input" data-id="${esc(it.id)}" data-field="note" value="${esc(it.note||'')}" title="${esc(it.note||'')}" placeholder="poznámka…">
     </td>
     <td class="num" data-label="Množství">
@@ -360,7 +373,8 @@ function catSectionHTML(cat){
   const diffCls = t.est > t.off ? 'rz-over' : (t.est < t.off ? 'rz-under' : '');
   return `<section class="rz-cat" id="cat-${esc(cat.id)}" data-cat="${esc(cat.id)}">
     <div class="rz-cat-head">
-      <h2>${cat.icon} ${esc(cat.name)} <span class="rz-cat-n">${filtering() ? shown.length + ' / ' : ''}${t.list.length}</span></h2>
+      <h2>${cat.icon} ${esc(cat.name)} <span class="rz-cat-n">${filtering() ? shown.length + ' / ' : ''}${t.list.length}</span>${
+        t.exN ? `<span class="rz-cat-ex" title="Položky vypnuté z rozpočtu se nezapočítávají do součtů">${t.exN} mimo rozpočet</span>` : ''}</h2>
       <div class="rz-cat-sums">
         <span>Oficiálně <b>${fmtMoney(t.off)}</b></span>
         <span>Odhad <b class="${diffCls}">${fmtMoney(t.est)}</b></span>
@@ -424,7 +438,7 @@ function renderSummary(){
     const diff = r.est - r.off;
     return `<tr>
       <td class="rz-sum-name" data-label="Kategorie"><button type="button" class="rz-linkbtn" data-goto-cat="${esc(r.cat.id)}">${r.cat.icon} ${esc(r.cat.name)}</button></td>
-      <td class="num" data-label="Položek">${r.list.length}${r.noPrice ? `<span class="sub rz-over">${r.noPrice} bez ceny</span>` : ''}</td>
+      <td class="num" data-label="Položek">${r.counted.length}${r.noPrice ? `<span class="sub rz-over">${r.noPrice} bez ceny</span>` : ''}${r.exN ? `<span class="sub">+ ${r.exN} mimo rozpočet</span>` : ''}</td>
       <td class="num" data-label="Oficiální">${fmtMoney(r.off)}</td>
       <td class="num" data-label="Odhad"><b>${fmtMoney(r.est)}</b></td>
       <td class="num ${diff > 0 ? 'rz-over' : (diff < 0 ? 'rz-under' : '')}" data-label="Rozdíl">${diff ? (diff > 0 ? '+' : '') + fmtMoney(diff) : '–'}</td>
@@ -438,7 +452,7 @@ function renderSummary(){
     <thead><tr><th>Kategorie</th><th class="num">Položek</th><th class="num">Oficiální</th><th class="num">Odhad</th><th class="num">Rozdíl</th>
       <th class="num">Zaplaceno</th><th class="num">Zbývá zaplatit</th><th>Podíl na odhadu</th>${limCol ? '<th class="num">% limitu</th>' : ''}</tr></thead>
     <tbody>${tr}
-    <tr class="sum"><td>Celkem</td><td class="num">${items.length}</td><td class="num">${fmtMoney(G.off)}</td><td class="num">${fmtMoney(G.est)}</td>
+    <tr class="sum"><td>Celkem</td><td class="num">${items.length - G.exN}</td><td class="num">${fmtMoney(G.off)}</td><td class="num">${fmtMoney(G.est)}</td>
       <td class="num ${G.est > G.off ? 'rz-over' : (G.est < G.off ? 'rz-under' : '')}">${G.est !== G.off ? (G.est > G.off ? '+' : '') + fmtMoney(G.est - G.off) : '–'}</td>
       <td class="num rz-paid">${fmtMoney(G.paid)}</td><td class="num">${fmtMoney(Math.max(0, G.est - G.paid))}</td><td>100 %</td>
       ${limCol ? `<td class="num">${pctTxt(G.est, L.total)}</td>` : ''}</tr>
@@ -488,7 +502,7 @@ function chartDiff(){
 }
 
 function chartTop(){
-  const list = items.map(it => ({ it, est: itemEstimateTotal(it) || 0 })).filter(x => x.est > 0).sort((a, b) => b.est - a.est).slice(0, 10);
+  const list = items.filter(inBudget).map(it => ({ it, est: itemEstimateTotal(it) || 0 })).filter(x => x.est > 0).sort((a, b) => b.est - a.est).slice(0, 10);
   if(!list.length) return chartCard('Nejdražší položky', '', '<p class="rz-chart-empty">Zatím žádná položka s&nbsp;cenou.</p>');
   const max = list[0].est * 1.16, catOf = id => categories.find(c => c.id === id);
   const body = list.map(({ it, est }) => {
@@ -501,7 +515,7 @@ function chartTop(){
 }
 
 function chartPayments(width){
-  const pays = items.filter(it => paidOf(it) > 0);
+  const pays = items.filter(it => inBudget(it) && paidOf(it) > 0);
   const dated = pays.filter(it => /^\d{4}-\d{2}-\d{2}$/.test(it.paidDate || '')).sort((a, b) => a.paidDate.localeCompare(b.paidDate));
   const undated = pays.length - dated.length;
   const sub = 'Kumulativně podle data platby (zaplacená částka u položky).';
@@ -544,7 +558,7 @@ function chartMissing(){
   const rows = categories.map(catTotals).filter(r => r.noPrice);
   if(!rows.length) return chartCard('Kde chybí cena', '', '<p class="rz-chart-empty">✅ Všechny položky mají cenu.</p>');
   const body = rows.map(r => `<div class="rz-miss"><button type="button" class="rz-linkbtn" data-goto-cat="${esc(r.cat.id)}" data-goto-filter="bezceny">${r.cat.icon} ${esc(r.cat.name)}</button>
-    <div>${r.list.filter(it => !hasPrice(it)).map(it => `<span class="chip">${esc(it.name)}</span>`).join(' ')}</div></div>`).join('');
+    <div>${r.counted.filter(it => !hasPrice(it)).map(it => `<span class="chip">${esc(it.name)}</span>`).join(' ')}</div></div>`).join('');
   return chartCard('Kde chybí cena', 'Dokud tyhle položky nemají cenu, je celkový odhad podhodnocený.', `<div class="rz-misslist">${body}</div>`);
 }
 
@@ -633,6 +647,10 @@ rootEl.addEventListener('change', e => {
   if(!el.matches('input[data-id][data-field], select[data-id][data-field]')) return;
   const id = el.dataset.id, field = el.dataset.field;
   let val = el.value;
+  if(field === 'excluded'){
+    backend.updateItem(id, { excluded: !el.checked }).catch(err => { console.error(err); alert('Uložení se nepodařilo.'); });
+    return;
+  }
   if(field === 'qty'){ val = val === '' ? 1 : Number(val); if(!isFinite(val)) val = 1; }
   else if(field === 'priceOff' || field === 'priceUnoff' || field === 'paid'){ val = val === '' ? null : Number(val); if(val != null && !isFinite(val)) val = null; }
   else if(field === 'paidDate'){ val = val || null; }

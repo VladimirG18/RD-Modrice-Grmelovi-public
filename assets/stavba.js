@@ -7,7 +7,7 @@
    ============================================================ */
 import { esc, online, loadTimeline, listDocs, getDocsById, localList, pluralCz, fmtDay, agoCz,
          effectivePhase, phaseForDate } from './data.js';
-import { fmtMoney, itemEstimateTotal, DEFAULT_CATEGORIES } from './rozpocet.js';
+import { fmtMoney, itemEstimateTotal, inBudget, DEFAULT_CATEGORIES } from './rozpocet.js';
 
 const $ = id => document.getElementById(id);
 const STEP_ICON = { planovano:'📋', probiha:'🛠️', hotovo:'✅' };
@@ -115,7 +115,7 @@ let lastFocus = null;
 function budgetHTML(p){
   if(!p.budgetCat) return '';
   const cat = CAT_BY_ID[p.budgetCat];
-  const sum = budget ? budget.filter(it => it.category === p.budgetCat)
+  const sum = budget ? budget.filter(it => it.category === p.budgetCat && inBudget(it))
     .reduce((s, it) => s + (itemEstimateTotal(it) || 0), 0) : null;
   return `<a class="ph-link" href="rozpocet.html#cat-${encodeURIComponent(p.budgetCat)}">${cat ? cat.icon : '💰'} Rozpočet: ${
     esc(cat ? cat.name : p.budgetCat)}${sum != null && sum > 0 ? ` · <b>${esc(fmtMoney(sum))}</b>` : ''}</a>`;
@@ -232,7 +232,7 @@ async function init(){
     loadTimeline().catch(e => { console.warn(e); return null; }),
     (on ? listDocs('fotky', ['date', 'caption', 'phase', 'phaseName', 'phaseManual', 'ts', 'src']) : Promise.reject(new Error('offline')))
       .catch(() => localList('rdmodrice-fotky-v1')),
-    (on ? listDocs('rozpocet', ['category', 'qty', 'priceOff', 'priceUnoff']) : Promise.reject(new Error('offline')))
+    (on ? listDocs('rozpocet', ['category', 'qty', 'priceOff', 'priceUnoff', 'excluded']) : Promise.reject(new Error('offline')))
       .catch(() => localList('rdmodrice-rozpocet-items-v1')),
     (on ? listDocs('ukoly', ['text', 'done', 'who', 'due', 'phase', 'urgent', 'group']) : Promise.reject(new Error('offline')))
       .catch(() => localList('rdmodrice-ukoly-v1')),

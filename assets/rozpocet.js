@@ -105,6 +105,9 @@ export function fmtMoney(n){
   if(n == null || !isFinite(n)) return '–';
   return Math.round(n).toLocaleString('cs-CZ') + ' Kč';
 }
+/* Položka se počítá do rozpočtu, pokud ji někdo nevypnul (excluded:true = jen pro přehled,
+   např. varianta, nápad nebo věc placená mimo stavbu – nezapočítá se do součtů ani grafů). */
+export const inBudget = it => !it.excluded;
 export function itemOfficialTotal(it){
   if(it.priceOff == null) return null;
   const q = it.qty == null ? 0 : it.qty;
