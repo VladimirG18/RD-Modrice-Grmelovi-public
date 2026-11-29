@@ -238,6 +238,7 @@ function localItemsBackend(key){
   return {
     subscribe(f){ cb = f; cb(items); },
     async add(item){ item.id = 'l' + Date.now() + Math.random().toString(36).slice(2, 7); items.push(item); save(); cb(items); },
+    async put(id, data){ items = items.filter(x => x.id !== id); items.push({ ...data, id }); save(); cb(items); },
     async update(id, patch){ const it = items.find(x => x.id === id); if(it){ Object.assign(it, patch); save(); cb(items); } },
     async remove(id){ items = items.filter(x => x.id !== id); save(); cb(items); },
   };
@@ -285,6 +286,7 @@ async function firebaseBackend(){
           err  => { console.error(err); if(onError) onError(err); });
       },
       add:(item) => addDoc(itemsCol, item),
+      put:(id, data) => setDoc(doc(db, 'rozpocet', id), data),
       update:(id, patch) => updateDoc(doc(db, 'rozpocet', id), patch),
       remove:(id) => deleteDoc(doc(db, 'rozpocet', id)),
     },
@@ -371,6 +373,7 @@ export async function createBudgetStore(opts = {}){
     addItem:       (...a) => current.items.add(...a),
     updateItem:    (...a) => current.items.update(...a),
     removeItem:    (...a) => current.items.remove(...a),
+    putItem:       (...a) => current.items.put(...a),
     saveCategories:(...a) => current.categories.save(...a),
     saveLimits:    (obj)  => current.limits.save(obj, true),
     addLog:        (e)    => current.log.add(e),

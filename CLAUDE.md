@@ -103,6 +103,11 @@ Před pushem lokálně ověř (nejlépe v prohlížeči přes Playwright, viz §
   Kontroly: čerpání × převody z hypotéky × „z hypotéky“ u položek, převody × zaplaceno v rozpočtu, nepřiřazené převody, soupis ×
   úhrady (`paidToInv`, i štítek 💸 na kartě soupisu), položka: zaplaceno × doloženo převody (`evidencedOf` = přímo + podíl
   z uhrazených soupisů podle přiřazených řádků; „↧ převzít“ nastaví platby položky podle převodů). Panel limitů ukazuje čerpání z banky.
+  **Práce s položkami:** menu ⋯ u řádku (`openRowMenu`): detail, ⧉ duplikovat (kopie bez plateb/vazeb hned pod originál),
+  ✂ rozdělit (část množství do nové položky, platby zůstávají u původní), ↑↓ pořadí (prohození `ts`; pořadí v kategorii = `ts`,
+  stránka řadí i lokální zálohu), přesun do kategorie, vypnout z rozpočtu, smazat. Smazání ukáže lištu „↶ Vrátit“ (obnoví
+  stejné `id` přes `putItem` → vazby ze soupisů a převodů zase platí; řádek soupisu u smazané položky se bere jako nepřiřazený,
+  `lineItem`). ☑ Hromadné úpravy: zaškrtávátka u řádků + lišta v plovoucí horní liště (přesun, vypnout/zapnout, duplikovat, smazat).
   Limity mají i `reservePct` (rezerva v % z odhadu, počítá se do limitu i na Přehledu). Export: CSV položek, CSV plateb
   (UTF-8 s BOM, středník) a tisk / PDF (`#printArea` + `body.rz-printing`).
   **Cache:** `rozpocet.html` načítá `style.css` a `rozpocet-page.js` s `?v=…` (a ten `rozpocet.js?v=…`) – při každé

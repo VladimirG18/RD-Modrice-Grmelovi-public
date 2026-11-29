@@ -6,7 +6,7 @@
    Data: assets/rozpocet.js (Firestore realtime → fallback localStorage).
    ============================================================ */
 import { createBudgetStore, esc, fmtMoney, itemOfficialTotal, itemEstimateTotal, fetchPriceFromLink,
-  inBudget, STAGES, PAY_SRC, paymentsOf, paidOf, paidExtraOf, paymentsPatch } from './rozpocet.js?v=20261129c';
+  inBudget, STAGES, PAY_SRC, paymentsOf, paidOf, paidExtraOf, paymentsPatch } from './rozpocet.js?v=20261129d';
 import { AUTHORS, myName, setMyName, fold, fmtDate, todayISO } from './store.js';
 import { online, listDocs, localList } from './data.js';
 
@@ -300,9 +300,10 @@ function rowHTML(it){
   const on = inBudget(it), full = isPaidFull(it);
   const pays = paymentsOf(it), paid = paidOf(it);
   const cls = [full && on ? 'rz-row-paid' : '', on ? '' : 'rz-row-off'].filter(Boolean).join(' ');
-  return `<tr data-item="${esc(it.id)}"${cls ? ` class="${cls}"` : ''}>
+  return `<tr data-item="${esc(it.id)}" class="${cls}${bulk && bulkSel.has(it.id) ? ' rz-row-sel' : ''}">
     <td class="rz-c-name" data-label="Položka">
       <div class="rz-namerow">
+        ${bulk ? `<input type="checkbox" class="rz-bulkchk" data-bulk="${esc(it.id)}"${bulkSel.has(it.id) ? ' checked' : ''} aria-label="Vybrat položku">` : ''}
         <label class="rz-incl" title="${on ? 'Počítá se do rozpočtu – kliknutím vypneš' : 'Nepočítá se do rozpočtu – kliknutím zapneš'}">
           <input type="checkbox" data-id="${esc(it.id)}" data-field="excluded"${on ? ' checked' : ''} aria-label="Počítat do rozpočtu">${on ? '' : '<span>mimo rozpočet</span>'}</label>
         <input type="text" class="rz-name" data-id="${esc(it.id)}" data-field="name" value="${esc(it.name)}" title="${esc(it.name)}" placeholder="Název položky">
@@ -340,7 +341,7 @@ function rowHTML(it){
       <select class="rz-catsel" data-id="${esc(it.id)}" data-field="category" title="Přesunout do jiné kategorie">${catOptionsHTML(it.category)}</select>
       <div class="rz-rowbtns">
         <button type="button" class="rz-detailbtn" data-open="${esc(it.id)}" title="Detail položky: platby, stav, plán, výběr, historie">📄 Detail</button>
-        <button type="button" class="rz-icon-btn danger" data-delitem="${esc(it.id)}" title="Smazat položku" aria-label="Smazat položku">🗑</button>
+        <button type="button" class="rz-icon-btn rz-more" data-rowmenu="${esc(it.id)}" title="Další akce: duplikovat, rozdělit, posunout, smazat…" aria-label="Další akce" aria-haspopup="menu">⋯</button>
       </div>
     </td>
   </tr>`;
@@ -415,6 +416,7 @@ function keepFocus(host, fn){
 }
 
 function renderTable(){
+  renderBulkBar();
   keepFocus(rootEl, () => {
     if(!categories.length){ rootEl.innerHTML = '<div class="empty">Zatím tu nejsou žádné kategorie.</div>'; return; }
     const html = categories.map(catSectionHTML).join('');
@@ -637,6 +639,7 @@ function renderCharts(){
    k položce rozpočtu (`line.item`). `suggest` + `why` = návrh přiřazení (přijme se jedním klikem). */
 const lineAmount = l => { const a = Number(l.amount); return isFinite(a) && l.amount !== null && l.amount !== '' ? a : 0; };
 const isHzs = l => /^h(zs|od)/i.test(String(l.unit || '').trim());
+const lineItem = l => (l.item && items.some(i => i.id === l.item)) ? l.item : '';   // přiřazení k už smazané položce se bere jako nepřiřazené
 function invoicedOf(itemId){
   const out = { sum:0, lines:[] };
   invoices.forEach(s => (s.lines || []).forEach(l => { if(l.item === itemId){ out.sum += lineAmount(l); out.lines.push({ inv:s, line:l }); } }));
@@ -645,7 +648,7 @@ function invoicedOf(itemId){
 function invTotals(){
   let total = 0, assigned = 0, unassigned = 0, hzsH = 0, hzsKc = 0, docs = 0;
   invoices.forEach(s => { docs += Number(s.total) || 0; (s.lines || []).forEach(l => {
-    const a = lineAmount(l); total += a; if(l.item) assigned += a; else unassigned += a;
+    const a = lineAmount(l); total += a; if(lineItem(l)) assigned += a; else unassigned += a;
     if(isHzs(l)){ hzsH += Number(l.qty) || 0; hzsKc += a; } }); });
   return { total, assigned, unassigned, hzsH, hzsKc, docs };
 }
@@ -665,10 +668,10 @@ const numIn = v => (v == null || v === '') ? '' : String(v);
 
 function invLineRow(s, l){
   const sel = invSel.get(s.id) || new Set();
-  const sug = !l.item && l.suggest && items.some(i => i.id === l.suggest);
+  const sug = !lineItem(l) && l.suggest && items.some(i => i.id === l.suggest);
   const k = f => `data-k="inv|${esc(s.id)}|${esc(l.id)}|${f}"`;
   const a = l.amount === null || l.amount === '' || l.amount === undefined ? null : Number(l.amount);
-  return `<tr class="${l.item ? 'is-set' : 'is-free'}${isHzs(l) ? ' is-hzs' : ''}">
+  return `<tr class="${lineItem(l) ? 'is-set' : 'is-free'}${isHzs(l) ? ' is-hzs' : ''}">
     <td class="rz-inv-chk"><input type="checkbox" data-invsel="${esc(s.id)}" data-line="${esc(l.id)}"${sel.has(l.id) ? ' checked' : ''} aria-label="Vybrat řádek"></td>
     <td><input type="text" ${k('when')} data-inv="${esc(s.id)}" data-line="${esc(l.id)}" data-lf="when" value="${esc(l.when || '')}" placeholder="kdy"></td>
     <td><input type="text" ${k('text')} data-inv="${esc(s.id)}" data-line="${esc(l.id)}" data-lf="text" value="${esc(l.text || '')}" placeholder="popis práce / materiálu" title="${esc(l.text || '')}">
@@ -678,7 +681,7 @@ function invLineRow(s, l){
     <td class="num"><input type="number" step="any" ${k('price')} data-inv="${esc(s.id)}" data-line="${esc(l.id)}" data-lf="price" value="${numIn(l.price)}" placeholder="–"></td>
     <td class="num"><input type="number" step="any" ${k('amount')} data-inv="${esc(s.id)}" data-line="${esc(l.id)}" data-lf="amount" value="${a == null ? '' : a}" placeholder="–" title="Částka (bez částky se řádek nepočítá)" class="rz-inv-amt"></td>
     <td class="rz-inv-item">
-      <select ${k('item')} data-inv="${esc(s.id)}" data-line="${esc(l.id)}" data-lf="item" title="Ke které části stavby (položce rozpočtu) řádek patří">${itemOptionsHTML(l.item || '')}</select>
+      <select ${k('item')} data-inv="${esc(s.id)}" data-line="${esc(l.id)}" data-lf="item" title="Ke které části stavby (položce rozpočtu) řádek patří">${itemOptionsHTML(lineItem(l))}</select>
       ${sug ? `<button type="button" class="rz-inv-sug" data-invsug="${esc(s.id)}" data-line="${esc(l.id)}" title="${esc(l.why || 'Návrh přiřazení')}">💡 ${esc(itemName(l.suggest))} <b>✓</b></button>` : ''}
     </td>
     <td class="rz-inv-act">
@@ -691,16 +694,16 @@ function invLineRow(s, l){
 function invCardHTML(s){
   const lines = s.lines || [];
   const sum = lines.reduce((a, l) => a + lineAmount(l), 0);
-  const asg = lines.filter(l => l.item).reduce((a, l) => a + lineAmount(l), 0);
-  const nFree = lines.filter(l => !l.item && lineAmount(l)).length;
-  const nSug = lines.filter(l => !l.item && l.suggest && items.some(i => i.id === l.suggest)).length;
+  const asg = lines.filter(l => lineItem(l)).reduce((a, l) => a + lineAmount(l), 0);
+  const nFree = lines.filter(l => !lineItem(l) && lineAmount(l)).length;
+  const nSug = lines.filter(l => !lineItem(l) && l.suggest && items.some(i => i.id === l.suggest)).length;
   const doc = Number(s.total) || 0, diff = doc ? sum - doc : 0;
   const hz = lines.filter(isHzs), hzH = hz.reduce((a, l) => a + (Number(l.qty) || 0), 0), hzK = hz.reduce((a, l) => a + lineAmount(l), 0);
   const open = invOpen.has(s.id);
   const sel = invSel.get(s.id) || new Set();
-  const shown = invOnlyFree ? lines.filter(l => !l.item) : lines;
+  const shown = invOnlyFree ? lines.filter(l => !lineItem(l)) : lines;
   // součty po položkách rozpočtu
-  const byItem = new Map(); lines.forEach(l => { if(!l.item) return; byItem.set(l.item, (byItem.get(l.item) || 0) + lineAmount(l)); });
+  const byItem = new Map(); lines.forEach(l => { if(!lineItem(l)) return; byItem.set(l.item, (byItem.get(l.item) || 0) + lineAmount(l)); });
   return `<section class="rz-inv${open ? ' open' : ''}" id="inv-${esc(s.id)}">
     <header class="rz-inv-head" data-invtoggle="${esc(s.id)}">
       <span class="rz-inv-caret" aria-hidden="true">${open ? '▾' : '▸'}</span>
@@ -828,7 +831,7 @@ invHost.addEventListener('click', async e => {
   if((b = e.target.closest('[data-invsugall]'))){
     const s = S(b.dataset.invsugall); if(!s) return;
     const logsOut = [];
-    const lines = (s.lines || []).map(l => { if(l.item || !l.suggest || !items.some(i => i.id === l.suggest)) return l; logsOut.push(...assignLog(s, l, '', l.suggest)); return { ...l, item:l.suggest }; });
+    const lines = (s.lines || []).map(l => { if(lineItem(l) || !l.suggest || !items.some(i => i.id === l.suggest)) return l; logsOut.push(...assignLog(s, l, '', l.suggest)); return { ...l, item:l.suggest }; });
     await saveLines(s, lines, logsOut); return;
   }
   if((b = e.target.closest('[data-invbulkgo]'))){
@@ -865,7 +868,7 @@ invHost.addEventListener('change', async e => {
     invSel.set(el.dataset.invsel, set); render(); return;
   }
   if(el.dataset.invselall){
-    const s = invoices.find(x => x.id === el.dataset.invselall); const shown = invOnlyFree ? (s.lines || []).filter(l => !l.item) : (s.lines || []);
+    const s = invoices.find(x => x.id === el.dataset.invselall); const shown = invOnlyFree ? (s.lines || []).filter(l => !lineItem(l)) : (s.lines || []);
     invSel.set(s.id, el.checked ? new Set(shown.map(l => l.id)) : new Set()); render(); return;
   }
   if(el.dataset.invbulk) return;
@@ -1122,6 +1125,171 @@ mvHost.addEventListener('click', async e => {
     await updateItem(it.id, patch, `nahrazeno podle převodů: ${fmtMoney(ev.total)}`);
   }
 });
+
+/* ---------- práce s položkami: menu ⋯, duplikace, rozdělení, pořadí, mazání s „Vrátit", hromadné úpravy ---------- */
+let bulk = false;
+const bulkSel = new Set();
+const menuEl = $('rowMenu'), toastEl = $('toast');
+let menuOpenedAt = 0;
+const catItemsSorted = catId => items.filter(i => i.category === catId).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+// ts pro vložení hned za položku (pořadí v kategorii je podle ts)
+function tsAfter(it){
+  const list = catItemsSorted(it.category), i = list.findIndex(x => x.id === it.id), next = list[i + 1];
+  const t = Number(it.ts) || Date.now();
+  return next ? t + ((Number(next.ts) || t + 1) - t) / 2 : t + 1;
+}
+const copyFields = it => { const o = { ...it }; delete o.id; return o; };
+
+let toastT = null;
+function toast(html, undo){
+  toastEl.innerHTML = `<span>${html}</span>${undo ? '<button type="button" class="btn" data-undo>↶ Vrátit</button>' : ''}<button type="button" class="rz-icon-btn" data-toastx aria-label="Zavřít">×</button>`;
+  toastEl.hidden = false; toastEl._undo = undo || null;
+  clearTimeout(toastT); toastT = setTimeout(() => { toastEl.hidden = true; toastEl._undo = null; }, undo ? 15000 : 5000);
+}
+toastEl.addEventListener('click', async e => {
+  if(e.target.closest('[data-undo]') && toastEl._undo){ const f = toastEl._undo; toastEl._undo = null; toastEl.hidden = true; await f(); }
+  else if(e.target.closest('[data-toastx]')) toastEl.hidden = true;
+});
+
+/* odkazy na položku jinde (soupisy, převody) – jen pro upozornění; po „Vrátit" se obnoví stejné id a vazby zase platí */
+function refsOf(id){
+  let lines = 0, al = 0;
+  invoices.forEach(s => (s.lines || []).forEach(l => { if(l.item === id) lines++; }));
+  moves.forEach(m => allocOf(m).forEach(x => { if(x.to === 'item:' + id) al++; }));
+  return { lines, al };
+}
+async function deleteItems(ids){
+  const list = ids.map(id => items.find(i => i.id === id)).filter(Boolean); if(!list.length) return;
+  const paid = list.reduce((a, it) => a + paidOf(it), 0);
+  const refs = list.reduce((a, it) => { const r = refsOf(it.id); a.lines += r.lines; a.al += r.al; return a; }, { lines:0, al:0 });
+  const msg = (list.length === 1 ? `Smazat položku „${list[0].name}“?` : `Smazat ${list.length} položek?`) +
+    (paid ? `\nPozor: mají zapsané platby ${fmtMoney(paid)}.` : '') +
+    (refs.lines ? `\nJe k nim přiřazeno ${refs.lines} řádků soupisů prací (budou nepřiřazené).` : '') +
+    (refs.al ? `\nJe k nim přiřazeno ${refs.al} převodů (budou bez účelu).` : '') + '\n\nSmazání jde hned vrátit.';
+  if(!confirm(msg)) return;
+  const saved = list.map(it => ({ id: it.id, data: copyFields(it) }));
+  try {
+    for(const it of list){ await backend.removeItem(it.id); log({ item:'', name:it.name, field:'item', to:'smazána položka (odhad ' + fmtMoney(itemEstimateTotal(it)) + ')' }); bulkSel.delete(it.id); }
+  } catch(err){ console.error(err); alert('Smazání se nepodařilo.'); return; }
+  toast(list.length === 1 ? `Položka „${esc(list[0].name)}“ smazána.` : `Smazáno ${list.length} položek.`, async () => {
+    try { for(const s of saved){ await backend.putItem(s.id, s.data); log({ item:s.id, name:s.data.name, field:'item', to:'obnovena smazaná položka' }); } toast('Obnoveno.'); }
+    catch(err){ console.error(err); alert('Obnovení se nepodařilo.'); }
+  });
+}
+async function duplicateItems(ids){
+  const made = [];
+  for(const id of ids){
+    const it = items.find(i => i.id === id); if(!it) continue;
+    const o = copyFields(it);
+    // kopie bez plateb a vazeb – je to nová položka
+    Object.assign(o, { name: it.name + ' (kopie)', ts: tsAfter(it), payments: [], paid: null, paidDate: null, paidAll: false, paidAllSrc: '', choice: null });
+    try { await backend.addItem(o); made.push(o.name); log({ item:'', name:o.name, field:'item', to:'duplikována z „' + it.name + '“' }); }
+    catch(err){ console.error(err); alert('Duplikace se nepodařila.'); return; }
+  }
+  if(made.length) toast(made.length === 1 ? `Vytvořena kopie „${esc(made[0])}“ – přejmenuj ji v tabulce.` : `Vytvořeno ${made.length} kopií.`);
+}
+async function splitItem(id){
+  const it = items.find(i => i.id === id); if(!it) return;
+  const q = Number(it.qty) || 1, unitTxt = it.unit ? ' ' + it.unit : '';
+  const v = prompt(`Rozdělit „${it.name}“ na dvě položky.\nKolik z množství ${String(q).replace('.', ',')}${unitTxt} přesunout do nové položky?\n(U „1 kpl“ zadej podíl, např. 0,4 = 40 %.)`, String(Math.round(q / 2 * 100) / 100).replace('.', ','));
+  if(v == null) return;
+  const part = Number(String(v).replace(/\s/g, '').replace(',', '.'));
+  if(!(part > 0) || part >= q){ alert('Zadej číslo větší než 0 a menší než ' + q + '.'); return; }
+  const name2 = prompt('Název nové položky:', it.name + ' – část 2'); if(name2 == null) return;
+  const name1 = prompt('Název původní položky (zbytek):', it.name); if(name1 == null) return;
+  const o = copyFields(it);
+  Object.assign(o, { name: name2.trim() || it.name + ' – část 2', qty: Math.round(part * 1000) / 1000, ts: tsAfter(it), payments: [], paid: null, paidDate: null, paidAll: false, paidAllSrc: '', choice: null,
+    note: (it.note ? it.note + ' ' : '') + `Odděleno z „${it.name}“ (${String(part).replace('.', ',')}${unitTxt} z ${String(q).replace('.', ',')}${unitTxt}).` });
+  try {
+    await updateItem(it.id, { qty: Math.round((q - part) * 1000) / 1000, name: name1.trim() || it.name });
+    await backend.addItem(o); log({ item:'', name:o.name, field:'item', to:`oddělena z „${it.name}“` });
+    toast(`Rozděleno: „${esc(name1.trim() || it.name)}“ + „${esc(o.name)}“. Platby zůstaly u původní položky.`);
+  } catch(err){ console.error(err); alert('Rozdělení se nepodařilo.'); }
+}
+async function moveItem(id, dir){
+  const it = items.find(i => i.id === id); if(!it) return;
+  const list = catItemsSorted(it.category), i = list.findIndex(x => x.id === id), j = i + dir;
+  if(j < 0 || j >= list.length) return;
+  const other = list[j];
+  let a = Number(it.ts) || 0, b = Number(other.ts) || 0;
+  if(a === b) b = a + dir;     // stejné ts – rozlišit
+  try { await backend.updateItem(it.id, { ts: b }); await backend.updateItem(other.id, { ts: a }); }
+  catch(err){ console.error(err); alert('Přesun se nepodařil.'); }
+}
+async function moveToCategory(ids, catId){
+  const cat = categories.find(c => c.id === catId); if(!cat) return;
+  for(const id of ids){ const it = items.find(i => i.id === id); if(it && it.category !== catId) await updateItem(id, { category: catId, ts: Date.now() + Math.random() }); }
+  toast(`Přesunuto do „${esc(cat.icon + ' ' + cat.name)}“.`);
+}
+async function setExcluded(ids, ex){ for(const id of ids){ const it = items.find(i => i.id === id); if(it && !!it.excluded !== ex) await updateItem(id, { excluded: ex }); } }
+
+function openRowMenu(id, btn){
+  const it = items.find(i => i.id === id); if(!it) return;
+  const list = catItemsSorted(it.category), i = list.findIndex(x => x.id === id);
+  menuEl.innerHTML = `<div class="rz-menu-title">${esc(it.name)}</div>
+    <button type="button" data-mact="open">📄 Detail položky</button>
+    <button type="button" data-mact="dup">⧉ Duplikovat</button>
+    <button type="button" data-mact="split">✂ Rozdělit na dvě…</button>
+    <button type="button" data-mact="up"${i <= 0 ? ' disabled' : ''}>↑ Posunout výš</button>
+    <button type="button" data-mact="down"${i >= list.length - 1 ? ' disabled' : ''}>↓ Posunout níž</button>
+    <button type="button" data-mact="excl">${inBudget(it) ? '⊘ Vypnout z rozpočtu' : '✓ Zapnout do rozpočtu'}</button>
+    <label class="rz-menu-cat">↪ Přesunout do: <select data-mact="cat">${categories.map(c => `<option value="${esc(c.id)}"${c.id === it.category ? ' selected' : ''}>${c.icon} ${esc(c.name)}</option>`).join('')}</select></label>
+    <button type="button" data-mact="del" class="danger">🗑 Smazat</button>`;
+  menuEl.dataset.id = id; menuEl.hidden = false; menuOpenedAt = Date.now();
+  const r = btn.getBoundingClientRect(), mr = menuEl.getBoundingClientRect();
+  let left = r.right - mr.width, top = r.bottom + 6;
+  if(top + mr.height > innerHeight - 8) top = r.top - mr.height - 6;
+  menuEl.style.left = Math.max(8, left) + 'px'; menuEl.style.top = Math.max(8, top) + 'px';
+  const first = menuEl.querySelector('button:not([disabled])'); if(first) first.focus({ preventScroll:true });
+}
+const closeMenu = () => { menuEl.hidden = true; };
+menuEl.addEventListener('click', async e => {
+  const b = e.target.closest('button[data-mact]'); if(!b) return;
+  const id = menuEl.dataset.id; closeMenu();
+  const a = b.dataset.mact;
+  if(a === 'open') openItem(id);
+  else if(a === 'dup') duplicateItems([id]);
+  else if(a === 'split') splitItem(id);
+  else if(a === 'up') moveItem(id, -1);
+  else if(a === 'down') moveItem(id, 1);
+  else if(a === 'excl'){ const it = items.find(i => i.id === id); if(it) setExcluded([id], inBudget(it)); }
+  else if(a === 'del') deleteItems([id]);
+});
+menuEl.addEventListener('change', e => { if(e.target.dataset.mact === 'cat'){ const id = menuEl.dataset.id; closeMenu(); moveToCategory([id], e.target.value); } });
+document.addEventListener('click', e => { if(!menuEl.hidden && !menuEl.contains(e.target) && !e.target.closest('[data-rowmenu]')) closeMenu(); });
+document.addEventListener('keydown', e => { if(e.key === 'Escape') closeMenu(); });
+addEventListener('scroll', () => { if(Date.now() - menuOpenedAt > 500) closeMenu(); }, { passive:true });
+
+/* hromadné úpravy */
+function renderBulkBar(){
+  const bar = $('bulkBar'), btn = $('bulkBtn');
+  btn.classList.toggle('on', bulk); btn.textContent = bulk ? '✕ Ukončit hromadné úpravy' : '☑ Hromadné úpravy';
+  bar.hidden = !bulk; if(!bulk) return;
+  const shownIds = items.filter(matches).map(i => i.id);
+  const n = bulkSel.size, sum = [...bulkSel].reduce((a, id) => { const it = items.find(i => i.id === id); return a + (it ? itemEstimateTotal(it) || 0 : 0); }, 0);
+  bar.innerHTML = `<b>${n ? `Vybráno ${n} ${n === 1 ? 'položka' : (n < 5 ? 'položky' : 'položek')} · odhad ${fmtMoney(sum)}` : 'Zaškrtni položky v tabulce'}</b>
+    <button type="button" class="rz-linkbtn" data-bact="all">vybrat vše zobrazené (${shownIds.length})</button>
+    ${n ? `<button type="button" class="rz-linkbtn" data-bact="none">zrušit výběr</button>
+    <span class="rz-bulk-acts">
+      <label>↪ do kategorie <select data-bact="cat"><option value="">—</option>${categories.map(c => `<option value="${esc(c.id)}">${c.icon} ${esc(c.name)}</option>`).join('')}</select></label>
+      <button type="button" class="btn" data-bact="off">⊘ Vypnout z rozpočtu</button>
+      <button type="button" class="btn" data-bact="on">✓ Zapnout</button>
+      <button type="button" class="btn" data-bact="dup">⧉ Duplikovat</button>
+      <button type="button" class="btn rz-danger-btn" data-bact="del">🗑 Smazat</button>
+    </span>` : ''}`;
+}
+$('bulkBtn').addEventListener('click', () => { bulk = !bulk; if(!bulk) bulkSel.clear(); render(); });
+$('bulkBar').addEventListener('click', async e => {
+  const b = e.target.closest('[data-bact]'); if(!b || b.tagName === 'SELECT') return;
+  const ids = [...bulkSel], a = b.dataset.bact;
+  if(a === 'all'){ items.filter(matches).forEach(i => bulkSel.add(i.id)); render(); }
+  else if(a === 'none'){ bulkSel.clear(); render(); }
+  else if(a === 'off') await setExcluded(ids, true);
+  else if(a === 'on') await setExcluded(ids, false);
+  else if(a === 'dup') await duplicateItems(ids);
+  else if(a === 'del') await deleteItems(ids);
+});
+$('bulkBar').addEventListener('change', async e => { if(e.target.dataset.bact === 'cat' && e.target.value){ await moveToCategory([...bulkSel], e.target.value); } });
 
 /* ---------- pohled: historie změn ---------- */
 function logLine(l, withName){
@@ -1466,7 +1634,7 @@ addEventListener('resize', () => {
 
 /* --- backend --- */
 backend = await createBudgetStore({
-  onItems: (list) => { items = list; render(); },
+  onItems: (list) => { items = list.slice().sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0)); render(); },   // pořadí = ts (i v lokální záloze)
   onCategories: (list) => { categories = list; render(); },
   onLimits: (obj) => { limits = obj; render(); },
   onLog: (list) => { logs = list; if(view === 'historie' || openItemId) render(); },
@@ -1505,6 +1673,7 @@ function handleFieldChange(el){
 }
 rootEl.addEventListener('change', e => {
   const el = e.target;
+  if(el.dataset.bulk){ if(el.checked) bulkSel.add(el.dataset.bulk); else bulkSel.delete(el.dataset.bulk); render(); return; }
   if(el.dataset.srcset){ setSource(el.dataset.srcset, el.value); return; }
   if(!el.matches('input[data-id][data-field], select[data-id][data-field]')) return;
   handleFieldChange(el);
@@ -1531,14 +1700,9 @@ rootEl.addEventListener('click', async e => {
   const pa = e.target.closest('[data-paidall]');
   if(pa){ setPaidAll(pa.dataset.paidall, true); return; }
   const del = e.target.closest('[data-delitem]');
-  if(del){
-    const it = items.find(i => i.id === del.dataset.delitem);
-    if(it && confirm('Smazat položku „' + it.name + '“?' + (paidOf(it) ? '\nPozor: má zapsané platby ' + fmtMoney(paidOf(it)) + '.' : ''))){
-      backend.removeItem(it.id).then(() => log({ item:'', name:it.name, field:'item', to:'smazána položka (odhad ' + fmtMoney(itemEstimateTotal(it)) + ')' }))
-        .catch(err => { console.error(err); alert('Smazání se nepodařilo.'); });
-    }
-    return;
-  }
+  if(del){ deleteItems([del.dataset.delitem]); return; }
+  const rm = e.target.closest('[data-rowmenu]');
+  if(rm){ openRowMenu(rm.dataset.rowmenu, rm); return; }
   const ren = e.target.closest('[data-rencat]');
   if(ren){
     const cat = categories.find(c => c.id === ren.dataset.rencat); if(!cat) return;
