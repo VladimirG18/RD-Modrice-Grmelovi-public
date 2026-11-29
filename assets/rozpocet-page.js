@@ -6,7 +6,7 @@
    Data: assets/rozpocet.js (Firestore realtime → fallback localStorage).
    ============================================================ */
 import { createBudgetStore, esc, fmtMoney, itemOfficialTotal, itemEstimateTotal, fetchPriceFromLink,
-  inBudget, STAGES, PAY_SRC, paymentsOf, paidOf, paidExtraOf, paymentsPatch } from './rozpocet.js?v=20261129e';
+  inBudget, STAGES, PAY_SRC, paymentsOf, paidOf, paidExtraOf, paymentsPatch } from './rozpocet.js?v=20261129f';
 import { AUTHORS, myName, setMyName, fold, fmtDate, todayISO } from './store.js';
 import { online, listDocs, localList } from './data.js';
 
@@ -287,21 +287,22 @@ function rowChips(it){
 
 function rowHTML(it){
   const off = itemOfficialTotal(it), est = itemEstimateTotal(it);
-  let totalHtml;
-  if(off == null && est == null){
-    totalHtml = '<span class="sub">–</span>';
-  } else {
-    // tučně odhad (s ním počítají součty a limit), pod ním oficiální částka, když se liší
-    totalHtml = `<b class="${off != null && est > off ? 'rz-over' : (off != null && est < off ? 'rz-under' : '')}">${fmtMoney(est)}</b>`;
-    if(off == null) totalHtml += `<span class="sub">oficiálně –</span>`;
-    else if(est !== off) totalHtml += `<span class="sub">oficiálně ${fmtMoney(off)} (${est > off ? '+' : '−'}${fmtMoney(Math.abs(est - off))})</span>`;
+  // Celkem: tučně odhad (s ním počítají součty a limit), pod ním na samostatných řádcích oficiální a výchozí plán
+  const tot = [];
+  if(off == null && est == null) tot.push('<b class="rz-tot-none">–</b>');
+  else {
+    tot.push(`<b class="${off != null && est > off ? 'rz-over' : (off != null && est < off ? 'rz-under' : '')}">${fmtMoney(est)}</b>`);
+    if(off == null) tot.push('<span class="rz-tot-l">oficiálně –</span>');
+    else if(est !== off) tot.push(`<span class="rz-tot-l">oficiálně ${fmtMoney(off)} <em class="${est > off ? 'rz-over' : 'rz-under'}">${est > off ? '+' : '−'}${fmtMoney(Math.abs(est - off))}</em></span>`);
   }
   { const b = baselineOf(it.id); if(b.lines.length && Math.round(b.sum) !== Math.round(off ?? -1))
-      totalHtml += `<span class="sub rz-basesub" title="Výchozí plán (${esc(basePlanLabel())}) – řádky: ${esc(b.lines.map(l => l.name).join(', '))}">📜 výchozí ${fmtMoney(b.sum)}</span>`; }
+      tot.push(`<span class="rz-tot-l rz-basesub" title="Výchozí plán (${esc(basePlanLabel())}) – řádky: ${esc(b.lines.map(l => l.name).join(', '))}">📜 výchozí ${fmtMoney(b.sum)}</span>`); }
   const link = it.link || '';
   const on = inBudget(it), full = isPaidFull(it);
   const pays = paymentsOf(it), paid = paidOf(it);
   const cls = [full && on ? 'rz-row-paid' : '', on ? '' : 'rz-row-off'].filter(Boolean).join(' ');
+  const nPay = pays.length ? `${pays.length} ${pays.length === 1 ? 'platba' : (pays.length < 5 ? 'platby' : 'plateb')}` : '';
+  const linkChips = link ? `<a class="rz-chip rz-chip-link" href="${esc(link)}" target="_blank" rel="noopener" title="${esc(link)}">🔗 odkaz</a><button type="button" class="rz-chip rz-chip-link" data-fetch="${esc(it.id)}" title="Zkusit načíst cenu z odkazu (experimentální)">↻ cena</button>` : '';
   return `<tr data-item="${esc(it.id)}" class="${cls}${bulk && bulkSel.has(it.id) ? ' rz-row-sel' : ''}">
     <td class="rz-c-name" data-label="Položka">
       <div class="rz-namerow">
@@ -311,7 +312,7 @@ function rowHTML(it){
         <input type="text" class="rz-name" data-id="${esc(it.id)}" data-field="name" value="${esc(it.name)}" title="${esc(it.name)}" placeholder="Název položky">
       </div>
       <input type="text" class="rz-note-input" data-id="${esc(it.id)}" data-field="note" value="${esc(it.note||'')}" title="${esc(it.note||'')}" placeholder="poznámka…">
-      <div class="rz-chips">${full ? '<span class="rz-stage-paid" title="Zaplaceno celé (dle odhadu)">✅ Zaplaceno</span>' : stageSelectHTML(it, 'rz-stage st-' + (it.stage || 'odhad'))}${rowChips(it)}</div>
+      <div class="rz-chips">${full ? '<span class="rz-stage-paid" title="Zaplaceno celé (dle odhadu)">✅ Zaplaceno</span>' : stageSelectHTML(it, 'rz-stage st-' + (it.stage || 'odhad'))}${rowChips(it)}${linkChips}</div>
     </td>
     <td class="num" data-label="Množství">
       <div class="rz-qtycell">
@@ -321,28 +322,17 @@ function rowHTML(it){
     </td>
     <td class="num" data-label="Kč/j. oficiální"><input type="number" step="1" min="0" data-id="${esc(it.id)}" data-field="priceOff" value="${it.priceOff==null?'':it.priceOff}" placeholder="–"></td>
     <td class="num" data-label="Kč/j. odhad"><input type="number" step="1" min="0" data-id="${esc(it.id)}" data-field="priceUnoff" value="${it.priceUnoff==null?'':it.priceUnoff}" placeholder="–"></td>
-    <td class="num rz-total" data-label="Celkem">${totalHtml}</td>
-    <td class="num rz-paidcell" data-label="Zaplaceno">
+    <td class="num rz-total" data-label="Celkem"><div class="rz-tot">${tot.join('')}</div></td>
+    <td class="num rz-paidcell" data-label="Zaplaceno"><div class="rz-paystack">
       <button type="button" class="rz-paybtn${paid || it.paidAll ? ' has' : ''}" data-open="${esc(it.id)}" data-tab="platby" title="Platby – přidat / upravit">
-        ${it.paidAll ? `<b>${paid ? fmtMoney(paid) : '✅'}</b><small>✅ zaplaceno${pays.length ? ` · ${pays.length} ${pays.length === 1 ? 'platba' : (pays.length < 5 ? 'platby' : 'plateb')}` : ' (bez rozpisu)'}${paid ? '' : ' · chybí cena'}</small>`
-          : (paid ? `<b>${fmtMoney(paid)}</b><small>${pays.length} ${pays.length === 1 ? 'platba' : (pays.length < 5 ? 'platby' : 'plateb')}</small>` : '<span>+ platba</span>')}
+        ${paid || it.paidAll ? `<b>${paid ? fmtMoney(paid) : '✅'}</b><small title="${it.paidAll ? 'Označeno jako zaplacené celé' + (nPay ? '' : ' – bez rozpisu jednotlivých plateb') : ''}">${it.paidAll ? `✅ ${nPay ? 'celé · ' + nPay : 'bez rozpisu'}${paid ? '' : ' · chybí cena'}` : nPay}</small>` : '<span>+ platba</span>'}
       </button>
       ${srcSelHTML(it)}
       ${!it.paidAll && !full ? `<button type="button" class="rz-paidall-btn" data-paidall="${esc(it.id)}" title="Označit jako zaplacené celé – když neznáš konkrétní platby (počítá se celý odhad)">✓ zaplaceno</button>` : ''}
-    </td>
-    <td class="rz-c-link" data-label="Odkaz">
-      <div class="rz-linkcell">
-        <input type="url" data-id="${esc(it.id)}" data-field="link" value="${esc(link)}" placeholder="odkaz na produkt…">
-        <div class="rz-linkbtns">
-          ${link ? `<a href="${esc(link)}" target="_blank" rel="noopener" title="Otevřít odkaz">🔗</a>` : ''}
-          ${link ? `<button type="button" data-fetch="${esc(it.id)}" title="Zkusit načíst cenu z odkazu (experimentální)">↻ cena</button>` : ''}
-        </div>
-      </div>
-    </td>
-    <td class="rz-c-cat" data-label="Kategorie">
-      <select class="rz-catsel" data-id="${esc(it.id)}" data-field="category" title="Přesunout do jiné kategorie">${catOptionsHTML(it.category)}</select>
+    </div></td>
+    <td class="rz-c-cat" data-label="">
       <div class="rz-rowbtns">
-        <button type="button" class="rz-detailbtn" data-open="${esc(it.id)}" title="Detail položky: platby, stav, plán, výběr, historie">📄 Detail</button>
+        <button type="button" class="rz-detailbtn" data-open="${esc(it.id)}" title="Detail položky: platby, stav, plán, fakturace, výběr, historie">📄 Detail</button>
         <button type="button" class="rz-icon-btn rz-more" data-rowmenu="${esc(it.id)}" title="Další akce: duplikovat, rozdělit, posunout, smazat…" aria-label="Další akce" aria-haspopup="menu">⋯</button>
       </div>
     </td>
@@ -391,12 +381,12 @@ function catSectionHTML(cat){
     <div class="tablewrap">
       <table class="rz-tbl">
         <colgroup>
-          <col><col style="width:110px"><col style="width:118px"><col style="width:118px">
-          <col style="width:140px"><col style="width:140px"><col style="width:190px"><col style="width:190px">
+          <col><col style="width:112px"><col style="width:112px"><col style="width:112px">
+          <col style="width:180px"><col style="width:180px"><col style="width:136px">
         </colgroup>
-        <tr><th>Položka</th><th class="num">Množství</th><th class="num">Kč/j. oficiální</th><th class="num">Kč/j. odhad</th><th class="num">Celkem</th><th class="num">Zaplaceno</th><th>Odkaz</th><th>Kategorie</th></tr>
+        <tr><th>Položka</th><th class="num">Množství</th><th class="num">Kč/j. oficiální</th><th class="num">Kč/j. odhad</th><th class="num" title="Tučně aktuální odhad, pod ním oficiální cena a výchozí plán">Celkem</th><th class="num">Zaplaceno</th><th></th></tr>
         ${shown.map(rowHTML).join('')}
-        <tr class="rz-addrow"><td colspan="8"><input type="text" data-addcat="${esc(cat.id)}" placeholder="+ Přidat položku do „${esc(cat.name)}“… (Enter)"></td></tr>
+        <tr class="rz-addrow"><td colspan="7"><input type="text" data-addcat="${esc(cat.id)}" placeholder="+ Přidat položku do „${esc(cat.name)}“… (Enter)"></td></tr>
       </table>
     </div>
   </section>`;
@@ -1231,6 +1221,7 @@ function openRowMenu(id, btn){
   const list = catItemsSorted(it.category), i = list.findIndex(x => x.id === id);
   menuEl.innerHTML = `<div class="rz-menu-title">${esc(it.name)}</div>
     <button type="button" data-mact="open">📄 Detail položky</button>
+    <button type="button" data-mact="link">🔗 ${it.link ? 'Upravit odkaz na produkt…' : 'Přidat odkaz na produkt…'}</button>
     <button type="button" data-mact="dup">⧉ Duplikovat</button>
     <button type="button" data-mact="split">✂ Rozdělit na dvě…</button>
     <button type="button" data-mact="up"${i <= 0 ? ' disabled' : ''}>↑ Posunout výš</button>
@@ -1252,6 +1243,9 @@ menuEl.addEventListener('click', async e => {
   const a = b.dataset.mact;
   if(a === 'open') openItem(id);
   else if(a === 'dup') duplicateItems([id]);
+  else if(a === 'link'){ const it = items.find(i => i.id === id); if(!it) return;
+    const v = prompt('Odkaz na produkt / nabídku (prázdné = smazat):', it.link || ''); if(v == null) return;
+    updateItem(id, { link: v.trim() || null }); }
   else if(a === 'split') splitItem(id);
   else if(a === 'up') moveItem(id, -1);
   else if(a === 'down') moveItem(id, 1);

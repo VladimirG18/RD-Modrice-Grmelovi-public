@@ -103,7 +103,10 @@ Před pushem lokálně ověř (nejlépe v prohlížeči přes Playwright, viz §
   Kontroly: čerpání × převody z hypotéky × „z hypotéky“ u položek, převody × zaplaceno v rozpočtu, nepřiřazené převody, soupis ×
   úhrady (`paidToInv`, i štítek 💸 na kartě soupisu), položka: zaplaceno × doloženo převody (`evidencedOf` = přímo + podíl
   z uhrazených soupisů podle přiřazených řádků; „↧ převzít“ nastaví platby položky podle převodů). Panel limitů ukazuje čerpání z banky.
-  **Práce s položkami:** menu ⋯ u řádku (`openRowMenu`): detail, ⧉ duplikovat (kopie bez plateb/vazeb hned pod originál),
+  **Řádek tabulky:** sloupce Položka | Množství | Kč/j. oficiální | Kč/j. odhad | Celkem (tučně odhad, pod ním „oficiálně“ a
+  „📜 výchozí“ – `.rz-tot`) | Zaplaceno (částka, zdroj, „✓ zaplaceno“ pod sebou – `.rz-paystack`) | Detail + ⋯. Sloupce Odkaz
+  a Kategorie v řádku nejsou: odkaz je štítek 🔗/↻ cena u názvu a nastavuje se v menu ⋯, kategorie se mění v menu ⋯ / hromadně.
+  **Práce s položkami:** menu ⋯ u řádku (`openRowMenu`): detail, 🔗 odkaz, ⧉ duplikovat (kopie bez plateb/vazeb hned pod originál),
   ✂ rozdělit (část množství do nové položky, platby zůstávají u původní), ↑↓ pořadí (prohození `ts`; pořadí v kategorii = `ts`,
   stránka řadí i lokální zálohu), přesun do kategorie, vypnout z rozpočtu, smazat. Smazání ukáže lištu „↶ Vrátit“ (obnoví
   stejné `id` přes `putItem` → vazby ze soupisů a převodů zase platí; řádek soupisu u smazané položky se bere jako nepřiřazený,
