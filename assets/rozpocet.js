@@ -277,6 +277,7 @@ async function firebaseBackend(){
   const logCol = collection(db, 'rozpocet_log');
   const invCol = collection(db, 'rozpocet_soupisy');
   const movCol = collection(db, 'rozpocet_pohyby');
+  const planCol = collection(db, 'rozpocet_plany');
   return {
     shared:true,
     items:{
@@ -315,6 +316,16 @@ async function firebaseBackend(){
       add:(o) => addDoc(invCol, o),
       update:(id, patch) => updateDoc(doc(db, 'rozpocet_soupisy', id), patch),
       remove:(id) => deleteDoc(doc(db, 'rozpocet_soupisy', id)),
+    },
+    plans:{
+      subscribe(cb, onError){
+        onSnapshot(query(planCol, orderBy('ts', 'asc')),
+          snap => cb(snap.docs.map(d => ({ id:d.id, ...d.data() }))),
+          err  => { console.error(err); if(onError) onError(err); });
+      },
+      add:(o) => addDoc(planCol, o),
+      update:(id, patch) => updateDoc(doc(db, 'rozpocet_plany', id), patch),
+      remove:(id) => deleteDoc(doc(db, 'rozpocet_plany', id)),
     },
     moves:{
       subscribe(cb, onError){
@@ -357,6 +368,8 @@ async function firebaseBackend(){
      lines:[{ id, when, text, unit, qty, price, amount, item (id položky rozpočtu), suggest, why, note }] }.
    Peníze (rozpocet_pohyby): { kind:'cerpani'|'prevod', date, amount, who (příjemce), src ('hypo'|'vlastni'|''),
      alloc:[{ to:'inv:<id soupisu>'|'item:<id položky>', amount }], note, ts, by } – čerpání hypotéky a odchozí převody.
+   Verze plánu (rozpocet_plany): { title, date, author, note, link, isBase (výchozí plán), ts, by,
+     lines:[{ id, name, qty, unit, price, total, inSum (počítá se do součtu dokladu), item (položka rozpočtu), note }] }.
    ============================================================ */
 export async function createBudgetStore(opts = {}){
   const itemsKey = opts.itemsKey || 'rdmodrice-rozpocet-items-v1';
@@ -365,6 +378,7 @@ export async function createBudgetStore(opts = {}){
   const logKey   = opts.logKey   || 'rdmodrice-rozpocet-log-v1';
   const invKey   = opts.invKey   || 'rdmodrice-rozpocet-soupisy-v1';
   const movKey   = opts.movKey   || 'rdmodrice-rozpocet-pohyby-v1';
+  const planKey  = opts.planKey  || 'rdmodrice-rozpocet-plany-v1';
   const status = (k, t) => { if(opts.onStatus) opts.onStatus(k, t); };
 
   let current = null;
@@ -383,6 +397,9 @@ export async function createBudgetStore(opts = {}){
     addMove:       (o)    => current.moves.add(o),
     updateMove:    (...a) => current.moves.update(...a),
     removeMove:    (id)   => current.moves.remove(id),
+    addPlan:       (o)    => current.plans.add(o),
+    updatePlan:    (...a) => current.plans.update(...a),
+    removePlan:    (id)   => current.plans.remove(id),
   };
 
   const goLocal = (reason) => {
@@ -403,7 +420,8 @@ export async function createBudgetStore(opts = {}){
     const logB   = localLogBackend(logKey);
     const invB   = localItemsBackend(invKey);
     const movB   = localItemsBackend(movKey);
-    current = { shared:false, items:itemsB, categories:catB, limits:limB, log:logB, invoices:invB, moves:movB };
+    const planB  = localItemsBackend(planKey);
+    current = { shared:false, items:itemsB, categories:catB, limits:limB, log:logB, invoices:invB, moves:movB, plans:planB };
     status('', '🔒 Uloženo jen v tomto prohlížeči' + (reason ? ' – ' + reason : '') + '.');
     itemsB.subscribe(items => opts.onItems && opts.onItems(items, false));
     catB.subscribe(list => opts.onCategories && opts.onCategories(list || DEFAULT_CATEGORIES, false));
@@ -411,6 +429,7 @@ export async function createBudgetStore(opts = {}){
     logB.subscribe(list => opts.onLog && opts.onLog(list, false));
     invB.subscribe(list => opts.onInvoices && opts.onInvoices(list, false));
     movB.subscribe(list => opts.onMoves && opts.onMoves(list, false));
+    planB.subscribe(list => opts.onPlans && opts.onPlans(list, false));
   };
 
   const useFb = firebaseConfig && firebaseConfig.apiKey && firebaseConfig.apiKey.length > 10;
@@ -432,6 +451,7 @@ export async function createBudgetStore(opts = {}){
     fb.log.subscribe(list => opts.onLog && opts.onLog(list, true), () => {});
     fb.invoices.subscribe(list => opts.onInvoices && opts.onInvoices(list, true), () => {});
     fb.moves.subscribe(list => opts.onMoves && opts.onMoves(list, true), () => {});
+    fb.plans.subscribe(list => opts.onPlans && opts.onPlans(list, true), () => {});
   } catch(e){
     console.error(e);
     goLocal('online databázi se nepodařilo načíst');
