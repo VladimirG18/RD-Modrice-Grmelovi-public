@@ -274,6 +274,7 @@ async function firebaseBackend(){
   const catDocRef = doc(db, 'rozpocet_meta', 'kategorie');
   const limDocRef = doc(db, 'rozpocet_meta', 'limity');
   const logCol = collection(db, 'rozpocet_log');
+  const invCol = collection(db, 'rozpocet_soupisy');
   return {
     shared:true,
     items:{
@@ -302,6 +303,16 @@ async function firebaseBackend(){
       },
       save:(obj) => setDoc(limDocRef, obj, { merge:true }),
     },
+    invoices:{
+      subscribe(cb, onError){
+        onSnapshot(query(invCol, orderBy('ts', 'asc')),
+          snap => cb(snap.docs.map(d => ({ id:d.id, ...d.data() }))),
+          err  => { console.error(err); if(onError) onError(err); });
+      },
+      add:(o) => addDoc(invCol, o),
+      update:(id, patch) => updateDoc(doc(db, 'rozpocet_soupisy', id), patch),
+      remove:(id) => deleteDoc(doc(db, 'rozpocet_soupisy', id)),
+    },
     log:{
       subscribe(cb, onError){
         onSnapshot(query(logCol, orderBy('ts', 'desc'), limit(400)),
@@ -329,12 +340,15 @@ async function firebaseBackend(){
    Limity financování (rozpocet_meta/limity): { mortgage, own, reservePct, by, ts } – hypotéka
    a vlastní (volné) prostředky v Kč; celkový limit = součet; reservePct = rezerva v % z odhadu.
    Historie změn (rozpocet_log): { item, name, field, from, to, by, ts } – posledních 400 záznamů.
+   Soupisy prací / faktury (rozpocet_soupisy): { title, date, supplier, total, note, link, ts, by,
+     lines:[{ id, when, text, unit, qty, price, amount, item (id položky rozpočtu), suggest, why, note }] }.
    ============================================================ */
 export async function createBudgetStore(opts = {}){
   const itemsKey = opts.itemsKey || 'rdmodrice-rozpocet-items-v1';
   const catKey   = opts.catKey   || 'rdmodrice-rozpocet-categories-v1';
   const limKey   = opts.limKey   || 'rdmodrice-rozpocet-limits-v1';
   const logKey   = opts.logKey   || 'rdmodrice-rozpocet-log-v1';
+  const invKey   = opts.invKey   || 'rdmodrice-rozpocet-soupisy-v1';
   const status = (k, t) => { if(opts.onStatus) opts.onStatus(k, t); };
 
   let current = null;
@@ -346,6 +360,9 @@ export async function createBudgetStore(opts = {}){
     saveCategories:(...a) => current.categories.save(...a),
     saveLimits:    (obj)  => current.limits.save(obj, true),
     addLog:        (e)    => current.log.add(e),
+    addInvoice:    (o)    => current.invoices.add(o),
+    updateInvoice: (...a) => current.invoices.update(...a),
+    removeInvoice: (id)   => current.invoices.remove(id),
   };
 
   const goLocal = (reason) => {
@@ -364,12 +381,14 @@ export async function createBudgetStore(opts = {}){
     const catB   = localDocBackend(catKey);
     const limB   = localDocBackend(limKey);
     const logB   = localLogBackend(logKey);
-    current = { shared:false, items:itemsB, categories:catB, limits:limB, log:logB };
+    const invB   = localItemsBackend(invKey);
+    current = { shared:false, items:itemsB, categories:catB, limits:limB, log:logB, invoices:invB };
     status('', '🔒 Uloženo jen v tomto prohlížeči' + (reason ? ' – ' + reason : '') + '.');
     itemsB.subscribe(items => opts.onItems && opts.onItems(items, false));
     catB.subscribe(list => opts.onCategories && opts.onCategories(list || DEFAULT_CATEGORIES, false));
     limB.subscribe(obj => opts.onLimits && opts.onLimits(obj, false));
     logB.subscribe(list => opts.onLog && opts.onLog(list, false));
+    invB.subscribe(list => opts.onInvoices && opts.onInvoices(list, false));
   };
 
   const useFb = firebaseConfig && firebaseConfig.apiKey && firebaseConfig.apiKey.length > 10;
@@ -389,6 +408,7 @@ export async function createBudgetStore(opts = {}){
     fb.categories.subscribe(list => opts.onCategories && opts.onCategories(list || DEFAULT_CATEGORIES, true), () => {});
     fb.limits.subscribe(obj => opts.onLimits && opts.onLimits(obj, true), () => {});
     fb.log.subscribe(list => opts.onLog && opts.onLog(list, true), () => {});
+    fb.invoices.subscribe(list => opts.onInvoices && opts.onInvoices(list, true), () => {});
   } catch(e){
     console.error(e);
     goLocal('online databázi se nepodařilo načíst');

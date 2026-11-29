@@ -880,7 +880,7 @@ a.uk-chip:hover{ border-color:var(--accent); color:var(--accent-ink); text-decor
 }
 
 /* souhrn kategorií */
-.tablewrap .rz-sumtbl{ min-width:960px; }
+.tablewrap .rz-sumtbl{ min-width:1060px; }
 .rz-sumtbl td, .rz-sumtbl th{ padding:10px 14px; }
 .rz-sumtbl td.rz-sum-name{ font-weight:600; white-space:nowrap; }
 .rz-sumtbl .rz-sharecell{ min-width:180px; }
@@ -1075,6 +1075,62 @@ a.uk-chip:hover{ border-color:var(--accent); color:var(--accent-ink); text-decor
   .rz-printarea .n{ text-align:right; white-space:nowrap; }
   .rz-printarea tr{ break-inside:avoid; }
   .rz-printarea small{ color:#444; }
+}
+
+/* ---------- Rozpočet: fakturace (soupisy prací) ---------- */
+.rz-chip-inv{ color:var(--text); background:var(--surface-2); }
+.rz-inv-stats{ margin-top:0; }
+.rz-inv-top .helpbox{ margin-top:12px; }
+.rz-inv-tools{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 16px; margin:4px 0 14px; }
+.rz-inv-new{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 12px; border:1px dashed var(--border-strong); border-radius:12px; background:var(--surface); }
+.rz-inv-new b{ font-size:.86rem; }
+.rz-inv-new input{ font:inherit; font-size:.86rem; color:var(--text); background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:6px 8px; }
+.rz-inv-new input[name="title"]{ width:220px; } .rz-inv-new input[name="supplier"]{ width:150px; } .rz-inv-new input[name="total"]{ width:170px; }
+.rz-inv-new .btn{ padding:6px 13px; font-size:.84rem; }
+.rz-inv-onlyfree{ display:inline-flex; gap:6px; align-items:center; font-size:.86rem; color:var(--muted); cursor:pointer; }
+.rz-inv{ background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); box-shadow:var(--shadow-sm); margin:0 0 14px; overflow:hidden; }
+.rz-inv-head{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:12px 16px; cursor:pointer; }
+.rz-inv-head:hover{ background:var(--surface-2); }
+.rz-inv-caret{ color:var(--muted); width:12px; }
+.rz-inv-title{ display:flex; flex-direction:column; flex:1 1 240px; min-width:0; }
+.rz-inv-title b{ font-size:1.02rem; } .rz-inv-title small{ color:var(--muted); font-size:.8rem; }
+.rz-inv-sums{ display:flex; gap:14px; flex-wrap:wrap; font-size:.84rem; color:var(--muted); }
+.rz-inv-sums b{ color:var(--text); font-variant-numeric:tabular-nums; }
+.rz-inv-body{ border-top:1px solid var(--border); padding:12px 16px 16px; }
+.rz-inv-meta{ display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:8px 12px; margin-bottom:10px; }
+.rz-inv-meta label{ display:flex; flex-direction:column; gap:3px; font-size:.76rem; font-weight:600; color:var(--muted); }
+.rz-inv-meta .rz-inv-wide{ grid-column:span 2; flex-direction:row; flex-wrap:wrap; align-items:center; gap:3px 6px; }
+.rz-inv-meta .rz-inv-wide input{ flex:1 1 200px; }
+.rz-inv-meta input{ font:inherit; font-size:.86rem; font-weight:400; color:var(--text); background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:6px 8px; min-width:0; }
+.rz-inv-hzs{ margin:0 0 10px; font-size:.86rem; color:var(--muted); } .rz-inv-hzs b{ color:var(--text); }
+.rz-inv-bulk{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 10px; font-size:.86rem; min-height:34px; }
+.rz-inv-bulk select{ font:inherit; font-size:.84rem; color:var(--text); background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:5px 8px; max-width:320px; }
+.rz-inv-bulk .btn{ padding:6px 12px; font-size:.82rem; }
+.rz-muted{ color:var(--muted); font-size:.82rem; }
+.tablewrap .rz-invtbl{ min-width:1080px; table-layout:fixed; }
+.rz-invtbl th, .rz-invtbl td{ padding:4px 6px; vertical-align:top; }
+.rz-invtbl input, .rz-invtbl select{ font:inherit; font-size:.85rem; color:var(--text); background:transparent; border:1px solid transparent; border-radius:7px; padding:5px 6px; width:100%; }
+.rz-invtbl input:hover, .rz-invtbl select:hover{ border-color:var(--border); }
+.rz-invtbl input:focus, .rz-invtbl select:focus{ border-color:var(--accent); outline:none; background:var(--bg); }
+.rz-invtbl input[type="number"]{ text-align:right; font-variant-numeric:tabular-nums; }
+.rz-invtbl input[type="checkbox"]{ width:16px; height:16px; margin:7px 0 0 4px; accent-color:var(--accent); }
+.rz-invtbl .rz-inv-amt{ font-weight:650; }
+.rz-invtbl tr.is-free .rz-inv-item select{ border-color:color-mix(in srgb, var(--warn) 50%, transparent); border-style:dashed; color:var(--muted); }
+.rz-invtbl tr.is-set .rz-inv-item select{ color:var(--ok); font-weight:600; }
+.rz-invtbl tr.is-hzs td:nth-child(4) input{ color:var(--accent-ink); font-weight:600; }
+.rz-inv-why{ display:block; font-size:.72rem; color:var(--muted); padding:0 7px 3px; line-height:1.35; }
+.rz-inv-sug{ display:inline-flex; gap:6px; align-items:center; max-width:100%; margin:3px 0 0 2px; font:inherit; font-size:.74rem; color:var(--accent-ink);
+  background:var(--accent-soft); border:0; border-radius:999px; padding:2px 9px; cursor:pointer; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.rz-inv-sug b{ color:var(--ok); }
+.rz-inv-act{ white-space:nowrap; text-align:right; }
+.rz-inv-add input{ background:var(--bg) !important; font-style:italic; border-color:var(--border) !important; }
+.rz-inv-byitem{ margin-top:12px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:.84rem; }
+.rz-inv-byitem .chip{ cursor:pointer; font:inherit; font-size:.76rem; }
+.rz-inv-foot{ margin-top:10px; text-align:right; }
+.rz-invlist td .sub{ display:block; color:var(--muted); font-size:.76rem; }
+@media (max-width:720px){
+  .rz-inv-meta .rz-inv-wide{ grid-column:auto; }
+  .rz-inv-new input{ width:100% !important; }
 }
 
 /* ---------- Rozpočet – tabulka ---------- */
