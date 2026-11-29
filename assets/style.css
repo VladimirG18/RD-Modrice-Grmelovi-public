@@ -1169,6 +1169,37 @@ a.uk-chip:hover{ border-color:var(--accent); color:var(--accent-ink); text-decor
 .rz-evid.ok{ background:var(--ok-soft); border-color:color-mix(in srgb, var(--ok) 40%, transparent); }
 .rz-evid.warn{ background:var(--warn-soft); border-color:color-mix(in srgb, var(--warn) 45%, transparent); }
 
+/* ---------- Rozpočet: práce s položkami (menu ⋯, hromadné úpravy, lišta Vrátit) ---------- */
+.rz-more{ font-size:1.1rem; font-weight:700; line-height:1; padding:4px 9px; border:1px solid var(--border); border-radius:8px; }
+.rz-menu{ position:fixed; z-index:120; min-width:230px; max-width:300px; display:flex; flex-direction:column; padding:6px; background:var(--surface);
+  border:1px solid var(--border-strong); border-radius:12px; box-shadow:var(--shadow-lg); }
+.rz-menu[hidden]{ display:none; }
+.rz-menu-title{ font-size:.76rem; color:var(--muted); padding:4px 10px 6px; border-bottom:1px solid var(--border); margin-bottom:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rz-menu button{ font:inherit; font-size:.88rem; text-align:left; background:none; border:0; color:var(--text); padding:7px 10px; border-radius:8px; cursor:pointer; }
+.rz-menu button:hover:not([disabled]), .rz-menu button:focus-visible{ background:var(--surface-2); outline:none; }
+.rz-menu button[disabled]{ opacity:.4; cursor:default; }
+.rz-menu button.danger{ color:var(--danger); border-top:1px solid var(--border); margin-top:4px; border-radius:0 0 8px 8px; }
+.rz-menu-cat{ display:flex; flex-direction:column; gap:3px; font-size:.8rem; color:var(--muted); padding:6px 10px; }
+.rz-menu-cat select{ font:inherit; font-size:.84rem; color:var(--text); background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:5px 6px; }
+.rz-toast{ position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:130; display:flex; align-items:center; gap:12px; max-width:calc(100% - 32px);
+  background:var(--text); color:var(--bg); border-radius:12px; padding:10px 12px 10px 16px; box-shadow:var(--shadow-lg); font-size:.9rem; }
+.rz-toast[hidden]{ display:none; }
+.rz-toast .btn{ padding:5px 12px; font-size:.84rem; background:var(--bg); color:var(--text); border-color:transparent; }
+.rz-toast .rz-icon-btn{ color:var(--bg); opacity:.7; }
+.rz-bulk-btn{ padding:6px 12px; font-size:.82rem; }
+.rz-bulk-btn.on{ background:var(--accent); border-color:var(--accent); color:#fff; }
+.rz-bulkbar{ flex:1 1 100%; display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin:0; padding:10px 14px;
+  background:color-mix(in srgb, var(--accent) 10%, var(--surface)); border:1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius:12px; font-size:.86rem; box-shadow:var(--shadow-sm); }
+.rz-bulkbar[hidden]{ display:none; }
+.rz-bulk-acts{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-left:auto; }
+.rz-bulk-acts label{ display:inline-flex; gap:6px; align-items:center; }
+.rz-bulk-acts select{ font:inherit; font-size:.84rem; color:var(--text); background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:5px 6px; max-width:220px; }
+.rz-bulk-acts .btn{ padding:5px 11px; font-size:.82rem; }
+.rz-danger-btn{ color:var(--danger) !important; }
+.rz-tbl .rz-bulkchk{ width:18px !important; height:18px; flex:0 0 auto; margin:0 2px 0 6px; accent-color:var(--accent); cursor:pointer; }
+.rz-tbl tr.rz-row-sel td{ background:color-mix(in srgb, var(--accent) 8%, transparent); }
+@media (max-width:720px){ .rz-bulk-acts{ margin-left:0; } }
+
 /* ---------- Rozpočet – tabulka ---------- */
 .rz-cat{ margin:0 0 30px; }
 .rz-cat-head{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin:0 0 10px; }

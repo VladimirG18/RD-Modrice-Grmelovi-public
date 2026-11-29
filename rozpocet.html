@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="assets/style.css?v=20261129c" />
+<link rel="stylesheet" href="assets/style.css?v=20261129d" />
 <script src="assets/site.js"></script>
 <script type="module" src="assets/search.js"></script>
 </head>
@@ -115,6 +115,7 @@
         <button type="button" data-f="zaplaceno">Zaplacené</button>
         <button type="button" data-f="mimo" title="Položky vypnuté z rozpočtu">Mimo rozpočet</button>
       </div>
+      <button type="button" class="btn rz-bulk-btn" id="bulkBtn" title="Vybrat víc položek a upravit je najednou">☑ Hromadné úpravy</button>
     </div>
     <div class="rz-tools">
       <label class="rz-who" title="Kdo upravuje – zapisuje se do historie změn">👤 <select id="who"></select></label>
@@ -126,6 +127,7 @@
         </div>
       </details>
     </div>
+    <div class="rz-bulkbar" id="bulkBar" hidden></div>
   </div>
 
   <div id="viewTabulka" class="rz-view">
@@ -164,6 +166,8 @@
   </div>
 </div>
 <div id="printArea" class="rz-printarea"></div>
+<div class="rz-menu" id="rowMenu" role="menu" hidden></div>
+<div class="rz-toast" id="toast" role="status" hidden></div>
 
 <footer class="site-footer">
   RD Modřice · Grmelovi — rozpočet vychází z&nbsp;podkladů k&nbsp;hypotéce, doplněný o&nbsp;další kategorie
@@ -171,6 +175,6 @@
 </footer>
 
 <!-- ?v= zvyš při každé změně rozpocet-page.js / rozpocet.js / style.css, ať prohlížeč nenačte starou verzi z mezipaměti -->
-<script type="module" src="assets/rozpocet-page.js?v=20261129c"></script>
+<script type="module" src="assets/rozpocet-page.js?v=20261129d"></script>
 </body>
 </html>
