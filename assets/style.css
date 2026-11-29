@@ -1132,7 +1132,7 @@ a.rz-icon-btn:hover{ text-decoration:none; }
 .rz-qtycell input.unit{ width:46px; flex:0 0 auto; text-align:left !important; }
 .rz-total{ font-size:.87rem; padding-top:9px; white-space:nowrap; }
 .rz-total b{ font-variant-numeric:tabular-nums; }
-.rz-total .sub{ display:block; font-size:.78rem; }
+.rz-total .sub{ display:block; font-size:.76rem; white-space:normal; line-height:1.35; }
 .rz-over{ color:var(--warn); }
 .rz-under{ color:var(--ok); }
 .rz-linkcell{ display:flex; flex-direction:column; gap:4px; min-width:130px; }

@@ -6,7 +6,7 @@
    Data: assets/rozpocet.js (Firestore realtime → fallback localStorage).
    ============================================================ */
 import { createBudgetStore, esc, fmtMoney, itemOfficialTotal, itemEstimateTotal, fetchPriceFromLink,
-  inBudget, STAGES, PAY_SRC, paymentsOf, paidOf, paidExtraOf, paymentsPatch } from './rozpocet.js?v=20261128d';
+  inBudget, STAGES, PAY_SRC, paymentsOf, paidOf, paidExtraOf, paymentsPatch } from './rozpocet.js?v=20261129a';
 import { AUTHORS, myName, setMyName, fold, fmtDate, todayISO } from './store.js';
 import { online, listDocs, localList } from './data.js';
 
@@ -286,13 +286,11 @@ function rowHTML(it){
   let totalHtml;
   if(off == null && est == null){
     totalHtml = '<span class="sub">–</span>';
-  } else if(off == null){
-    totalHtml = `<b>${fmtMoney(est)}</b><span class="sub">odhad (oficiálně –)</span>`;
   } else {
-    totalHtml = `<b>${fmtMoney(off)}</b>`;
-    if(est != null && est !== off){
-      totalHtml += `<span class="sub ${est > (off||0) ? 'rz-over' : 'rz-under'}">odhad ${fmtMoney(est)}</span>`;
-    }
+    // tučně odhad (s ním počítají součty a limit), pod ním oficiální částka, když se liší
+    totalHtml = `<b class="${off != null && est > off ? 'rz-over' : (off != null && est < off ? 'rz-under' : '')}">${fmtMoney(est)}</b>`;
+    if(off == null) totalHtml += `<span class="sub">oficiálně –</span>`;
+    else if(est !== off) totalHtml += `<span class="sub">oficiálně ${fmtMoney(off)} (${est > off ? '+' : '−'}${fmtMoney(Math.abs(est - off))})</span>`;
   }
   const link = it.link || '';
   const on = inBudget(it), full = isPaidFull(it);
