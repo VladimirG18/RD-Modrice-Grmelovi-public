@@ -6,16 +6,16 @@
    Data: assets/rozpocet.js (Firestore realtime → fallback localStorage).
    ============================================================ */
 import { createBudgetStore, esc, fmtMoney, itemOfficialTotal, itemEstimateTotal, fetchPriceFromLink,
-  inBudget, STAGES, PAY_SRC, paymentsOf, paidOf, paidExtraOf, paymentsPatch } from './rozpocet.js?v=20261129b';
+  inBudget, STAGES, PAY_SRC, paymentsOf, paidOf, paidExtraOf, paymentsPatch } from './rozpocet.js?v=20261129c';
 import { AUTHORS, myName, setMyName, fold, fmtDate, todayISO } from './store.js';
 import { online, listDocs, localList } from './data.js';
 
 const $ = id => document.getElementById(id);
 const statusEl = $('status'), footEl = $('footnote'), statsEl = $('stats'), rootEl = $('root');
-const VIEWS = ['tabulka', 'souhrn', 'grafy', 'fakturace', 'historie'];
+const VIEWS = ['tabulka', 'souhrn', 'grafy', 'fakturace', 'penize', 'historie'];
 const VIEW_KEY = 'rdmodrice-rozpocet-pohled';
 
-let items = [], categories = [], limits = null, logs = [], choices = [], invoices = [], backend = null;
+let items = [], categories = [], limits = null, logs = [], choices = [], invoices = [], moves = [], backend = null;
 let view = 'tabulka', filter = 'vse', query = '';
 let openItemId = null;
 
@@ -89,7 +89,7 @@ function lim(){
 /* ---------- historie změn ---------- */
 const FIELD_LBL = { name:'název', qty:'množství', unit:'jednotka', priceOff:'Kč/j. oficiální', priceUnoff:'Kč/j. odhad',
   category:'kategorie', excluded:'počítání do rozpočtu', paidAll:'zaplaceno celé (bez rozpisu)', paidAllSrc:'zdroj „zaplaceno celé"', stage:'stav ceny', planDate:'plánovaná platba', choice:'napojený výběr',
-  link:'odkaz', note:'poznámka', payments:'platby', item:'položka', limits:'limity', invoice:'fakturace' };
+  link:'odkaz', note:'poznámka', payments:'platby', item:'položka', limits:'limity', invoice:'fakturace', money:'peníze' };
 function fmtVal(field, v){
   if(field === 'stage') return stageInfo(v).label;
   if(field === 'paidAll') return v ? 'ano' : 'ne';
@@ -221,9 +221,11 @@ function renderMeter(){
     <div class="rz-meter-figs">
       <div class="${over ? 'bad' : 'good'}"><span>${over ? '⚠️ Přes limit o' : '✅ Volné do limitu'}</span><b>${fmtMoney(Math.abs(free))}</b>
         <small>${over ? 'odhad' + (G.reserve ? ' s rezervou' : '') + ' je vyšší než hypotéka + vlastní' : pctTxt(free, L.total) + ' limitu zůstává' + (G.reserve ? ' (po odečtení rezervy)' : '')}</small></div>
-      <div><span>🏦 Čerpání hypotéky</span><b>${fmtMoney(G.hypo)}</b>
-        <small>${L.mortgage ? `z ${fmtMoney(L.mortgage)} · zbývá vyčerpat ${fmtMoney(hypoLeft)}` : 'hypotéka není zadaná'}</small>
-        ${L.mortgage ? `<div class="rz-mini"><i style="width:${Math.min(100, G.hypo / L.mortgage * 100).toFixed(1)}%"></i></div>` : ''}</div>
+      ${(() => { const M = moneyTotals(); const drawn = M.draws.length ? M.drawn : G.hypo;
+        return `<div class="${M.draws.length && M.paidHypo > M.drawn + 1 ? 'bad' : ''}"><span>🏦 ${M.draws.length ? 'Vyčerpáno z hypotéky (banka)' : 'Čerpání hypotéky'}</span><b>${fmtMoney(drawn)}</b>
+        <small>${L.mortgage ? `z ${fmtMoney(L.mortgage)} · zbývá vyčerpat ${fmtMoney(Math.max(0, L.mortgage - drawn))}` : 'hypotéka není zadaná'}${
+          M.draws.length ? ` · placeno z hypotéky ${fmtMoney(M.paidHypo)}` : ''}</small>
+        ${L.mortgage ? `<div class="rz-mini"><i style="width:${Math.min(100, drawn / L.mortgage * 100).toFixed(1)}%"></i></div>` : ''}</div>`; })()}
       <div class="${L.own != null && fromOwn > L.own ? 'bad' : ''}"><span>💶 Potřeba z vlastních</span><b>${fmtMoney(fromOwn)}</b>
         <small>${L.own ? `${pctTxt(fromOwn, L.own)} z ${fmtMoney(L.own)} · zaplaceno z vlastních ${fmtMoney(G.own)}` : 'vlastní prostředky nejsou zadané'}</small></div>
     </div>
@@ -705,6 +707,7 @@ function invCardHTML(s){
       <div class="rz-inv-title"><b>${esc(s.title || 'Soupis')}</b><small>${s.date ? fmtDate(s.date, { year:true }) : ''}${s.supplier ? ' · ' + esc(s.supplier) : ''} · ${lines.length} řádků</small></div>
       <div class="rz-inv-sums">
         <span>Celkem <b>${fmtMoney(sum)}</b></span>
+        ${(() => { const pd = paidToInv(s.id), due = (doc || sum) - pd; return `<span class="${pd && due <= 0.5 ? 'rz-under' : (pd ? 'rz-over' : '')}" title="Podle odchozích převodů v pohledu 💸 Peníze">💸 ${pd ? (due > 0.5 ? `uhrazeno ${fmtMoney(pd)} · zbývá ${fmtMoney(due)}` : (due < -0.5 ? `přeplaceno o ${fmtMoney(-due)}` : '✓ uhrazeno')) : 'zatím neuhrazeno'}</span>`; })()}
         <span class="${nFree ? 'rz-over' : 'rz-under'}">${nFree ? `nepřiřazeno ${fmtMoney(sum - asg)} (${nFree} ř.)` : '✅ vše přiřazeno'}</span>
         ${doc && Math.abs(diff) >= 1 ? `<span class="rz-over" title="Součet řádků se liší od částky na dokladu">⚠️ proti dokladu ${diff > 0 ? '+' : '−'}${fmtMoney(Math.abs(diff))}</span>` : (doc ? '<span class="rz-under" title="Součet řádků sedí s dokladem">✓ sedí s dokladem</span>' : '')}
       </div>
@@ -897,6 +900,229 @@ invHost.addEventListener('keydown', async e => {
   } else if(e.key === 'Enter' && el.matches('input[data-inv], input[data-invh]')) el.blur();
 });
 
+/* ---------- peníze: čerpání hypotéky a odchozí převody ----------
+   `moves` (kolekce rozpocet_pohyby): kind 'cerpani' = čerpání hypotéky z banky, 'prevod' = odchozí platba.
+   Převod se přiřazuje (i rozděleně) k soupisu prací (`inv:<id>`) nebo k položce rozpočtu (`item:<id>`).
+   Kontroly porovnávají čerpání ↔ převody z hypotéky, soupisy ↔ úhrady a položky ↔ doložené převody. */
+const isDraw = m => m.kind === 'cerpani', isTr = m => m.kind === 'prevod';
+const allocOf = m => Array.isArray(m.alloc) ? m.alloc : [];
+const allocSum = m => allocOf(m).reduce((a, x) => a + (Number(x.amount) || 0), 0);
+function paidToInv(invId){ let s = 0; moves.filter(isTr).forEach(m => allocOf(m).forEach(x => { if(x.to === 'inv:' + invId) s += Number(x.amount) || 0; })); return s; }
+function evidencedOf(itemId){
+  let direct = 0; moves.filter(isTr).forEach(m => allocOf(m).forEach(x => { if(x.to === 'item:' + itemId) direct += Number(x.amount) || 0; }));
+  let share = 0;
+  invoices.forEach(s => {
+    const pd = paidToInv(s.id); if(!pd) return;
+    const lines = s.lines || [], tot = lines.reduce((a, l) => a + lineAmount(l), 0); if(!tot) return;
+    const mine = lines.filter(l => l.item === itemId).reduce((a, l) => a + lineAmount(l), 0);
+    share += pd * mine / tot;
+  });
+  return { direct, share, total: direct + share };
+}
+function moneyTotals(){
+  const draws = moves.filter(isDraw), trs = moves.filter(isTr);
+  const drawn = draws.reduce((a, m) => a + (Number(m.amount) || 0), 0);
+  let paid = 0, paidHypo = 0, paidOwn = 0, paidUnk = 0, free = 0;
+  trs.forEach(m => { const a = Number(m.amount) || 0; paid += a;
+    if(m.src === 'hypo') paidHypo += a; else if(m.src === 'vlastni') paidOwn += a; else paidUnk += a;
+    free += Math.max(0, a - allocSum(m)); });
+  return { draws, trs, drawn, paid, paidHypo, paidOwn, paidUnk, free };
+}
+function targetLabel(to){
+  if(!to) return '';
+  const [k, id] = to.split(':');
+  if(k === 'inv'){ const s = invoices.find(x => x.id === id); return s ? '🧾 ' + (s.title || 'soupis') : '🧾 (smazaný soupis)'; }
+  const it = items.find(x => x.id === id); return it ? it.name : '(smazaná položka)';
+}
+function targetOptionsHTML(sel){
+  return `<option value="">— nepřiřazeno —</option>` +
+    (invoices.length ? `<optgroup label="🧾 Soupisy prací / faktury">${invoices.map(s => `<option value="inv:${esc(s.id)}"${sel === 'inv:' + s.id ? ' selected' : ''}>${esc(s.title || 'soupis')} (${fmtMoney(Number(s.total) || (s.lines || []).reduce((a, l) => a + lineAmount(l), 0))})</option>`).join('')}</optgroup>` : '') +
+    categories.map(c => { const list = items.filter(i => i.category === c.id); if(!list.length) return '';
+      return `<optgroup label="${esc(c.icon + ' ' + c.name)}">${list.map(i => `<option value="item:${esc(i.id)}"${sel === 'item:' + i.id ? ' selected' : ''}>${esc(i.name)}</option>`).join('')}</optgroup>`; }).join('');
+}
+const srcSel = (m) => `<select data-mv="${esc(m.id)}" data-mf="src" data-k="mv|${esc(m.id)}|src" class="rz-mv-src src-${m.src || 'none'}">${PAY_SRC.map(x => `<option value="${x.id}"${(m.src || '') === x.id ? ' selected' : ''}>${x.icon} ${x.id ? (x.id === 'hypo' ? 'z hypotéky' : 'z vlastních') : 'neurčeno'}</option>`).join('')}</select>`;
+
+function trRow(m){
+  const al = allocOf(m), a = Number(m.amount) || 0, rest = a - allocSum(m);
+  return `<tr class="${al.length && Math.abs(rest) < 0.5 ? 'is-set' : 'is-free'}">
+    <td><input type="date" data-mv="${esc(m.id)}" data-mf="date" data-k="mv|${esc(m.id)}|date" value="${esc(m.date || '')}"></td>
+    <td><input type="text" data-mv="${esc(m.id)}" data-mf="who" data-k="mv|${esc(m.id)}|who" value="${esc(m.who || '')}" placeholder="příjemce"></td>
+    <td class="num"><input type="number" step="any" data-mv="${esc(m.id)}" data-mf="amount" data-k="mv|${esc(m.id)}|amount" value="${numIn(m.amount)}" class="rz-inv-amt"></td>
+    <td>${srcSel(m)}</td>
+    <td class="rz-mv-alloc">
+      ${(al.length ? al : [{ to:'', amount:a }]).map((x, i) => `<div class="rz-mv-arow">
+        <select data-mv="${esc(m.id)}" data-ai="${i}" data-af="to" data-k="mv|${esc(m.id)}|a${i}to">${targetOptionsHTML(x.to || '')}</select>
+        ${al.length > 1 ? `<input type="number" step="any" data-mv="${esc(m.id)}" data-ai="${i}" data-af="amount" data-k="mv|${esc(m.id)}|a${i}am" value="${numIn(x.amount)}" title="Kolik z převodu jde na tento účel">
+          <button type="button" class="rz-icon-btn" data-mvadel="${esc(m.id)}" data-ai="${i}" title="Odebrat účel">✕</button>` : ''}
+      </div>`).join('')}
+      <div class="rz-mv-afoot">${al.length ? `<button type="button" class="rz-linkbtn" data-mvaadd="${esc(m.id)}">＋ rozdělit na další účel</button>` : ''}
+        ${al.length > 1 && Math.abs(rest) >= 0.5 ? `<span class="rz-over">${rest > 0 ? 'nerozděleno ' + fmtMoney(rest) : 'rozděleno o ' + fmtMoney(-rest) + ' víc'}</span>` : ''}</div>
+    </td>
+    <td><input type="text" data-mv="${esc(m.id)}" data-mf="note" data-k="mv|${esc(m.id)}|note" value="${esc(m.note || '')}" placeholder="poznámka"></td>
+    <td><button type="button" class="rz-icon-btn danger" data-mvdel="${esc(m.id)}" title="Smazat převod" aria-label="Smazat">🗑</button></td>
+  </tr>`;
+}
+
+function renderMoney(){
+  const host = $('viewPenize'); const M = moneyTotals(), L = lim(), G = grandTotals();
+  const check = (ok, title, body) => `<div class="rz-chk ${ok === null ? 'info' : (ok ? 'ok' : 'warn')}"><b>${ok === null ? 'ℹ️' : (ok ? '✅' : '⚠️')} ${title}</b><p>${body}</p></div>`;
+  const checks = [];
+  // 1) hypotéka: čerpání ↔ převody z hypotéky ↔ položky
+  if(M.draws.length || M.paidHypo){
+    const d = M.drawn - M.paidHypo;
+    const itemsOver = G.hypo - M.drawn;
+    checks.push(check((Math.abs(d) < 1 || d > 0) && itemsOver < 1, 'Hypotéka: čerpání × převody z hypotéky',
+      `Z banky vyčerpáno <b>${fmtMoney(M.drawn)}</b>, převody označené „z hypotéky“ <b>${fmtMoney(M.paidHypo)}</b>. ` +
+      (Math.abs(d) < 1 ? 'Sedí.' : (d > 0 ? `Z čerpání zbývá na účtu ${fmtMoney(d)}.` : `Z hypotéky je zaplaceno o <b>${fmtMoney(-d)}</b> víc, než se vyčerpalo – buď chybí zapsané čerpání, nebo část šla z vlastních peněz (změň zdroj u převodu).`)) +
+      (M.paidUnk ? ` U převodů za ${fmtMoney(M.paidUnk)} není určený zdroj.` : '') +
+      ` V rozpočtu (u položek) je jako zaplaceno z hypotéky ${fmtMoney(G.hypo)}` +
+      (itemsOver >= 1 ? ` – <b>o ${fmtMoney(itemsOver)} víc, než se z hypotéky vyčerpalo</b>; část položek byla asi placena z vlastních (přepni zdroj ve sloupci Zaplaceno).` : '.')));
+  }
+  // 2) převody ↔ rozpočet celkem
+  if(M.trs.length){
+    const d = G.paid - M.paid;
+    checks.push(check(Math.abs(d) < 1, 'Převody × „zaplaceno“ v rozpočtu',
+      `Odchozí převody celkem <b>${fmtMoney(M.paid)}</b>, v rozpočtu zapsáno jako zaplacené <b>${fmtMoney(G.paid)}</b>. ` +
+      (Math.abs(d) < 1 ? 'Sedí.' : (d > 0 ? `V rozpočtu je o ${fmtMoney(d)} víc – chybí převod, nebo bylo placeno jinak (hotově, kartou…).` : `Převodů je o ${fmtMoney(-d)} víc – část plateb v rozpočtu ještě není zapsaná.`))));
+    checks.push(check(M.free < 1, 'Nepřiřazené převody', M.free < 1 ? 'Všechny převody mají účel (soupis nebo položku).' : `Bez účelu je <b>${fmtMoney(M.free)}</b> – přiřaď je k soupisu prací nebo položce rozpočtu.`));
+  }
+  // 3) soupisy ↔ úhrady
+  invoices.forEach(s => {
+    const tot = Number(s.total) || (s.lines || []).reduce((a, l) => a + lineAmount(l), 0), pd = paidToInv(s.id), d = tot - pd;
+    checks.push(check(Math.abs(d) < 1 ? true : (pd ? false : null), `Soupis „${esc(s.title || '')}“`,
+      `Fakturováno <b>${fmtMoney(tot)}</b>, uhrazeno převody <b>${fmtMoney(pd)}</b> – ` + (Math.abs(d) < 1 ? 'uhrazeno celé.' : (d > 0 ? `zbývá doplatit ${fmtMoney(d)}.` : `přeplaceno o ${fmtMoney(-d)}.`))));
+  });
+  // 4) položky: zaplaceno × doloženo převody
+  const rows = items.filter(inBudget).map(it => ({ it, paid: paidOf(it), ev: evidencedOf(it.id) })).filter(r => r.paid > 0 || r.ev.total > 0)
+    .sort((a, b) => Math.abs(b.paid - b.ev.total) - Math.abs(a.paid - a.ev.total));
+  const itemTbl = rows.length ? `<div class="tablewrap"><table class="rz-mvchk"><thead><tr><th>Položka</th><th class="num">Zaplaceno v rozpočtu</th><th class="num">Doloženo převody</th><th class="num">Rozdíl</th><th></th></tr></thead><tbody>
+    ${rows.map(r => { const d = r.paid - r.ev.total, ok = Math.abs(d) < 1;
+      return `<tr class="${ok ? 'ok' : 'warn'}"><td><button type="button" class="rz-linkbtn" data-open="${esc(r.it.id)}" data-tab="platby">${esc(r.it.name)}</button></td>
+        <td class="num">${fmtMoney(r.paid)}</td><td class="num">${fmtMoney(r.ev.total)}${r.ev.share ? `<span class="sub">z toho ze soupisů ${fmtMoney(r.ev.share)}</span>` : ''}</td>
+        <td class="num ${ok ? 'rz-under' : 'rz-over'}">${ok ? '✓' : (d > 0 ? '+' : '−') + fmtMoney(Math.abs(d))}</td>
+        <td>${!ok && r.ev.total > 0 ? `<button type="button" class="btn rz-mv-take" data-mvtake="${esc(r.it.id)}" title="Nastavit „zaplaceno“ u položky podle doložených převodů">↧ převzít</button>` : ''}</td></tr>`; }).join('')}
+    </tbody></table></div>
+    <p class="note">„Doloženo převody“ = převody přiřazené přímo k položce + podíl z uhrazených soupisů podle toho, jak jsou řádky soupisu přiřazené k položkám. „↧ převzít“ nastaví zaplaceno u položky přesně podle převodů.</p>` : '';
+
+  keepFocus(host, () => {
+    host.innerHTML = `
+    <div class="stats rz-inv-stats">
+      <div class="stat"><b>${fmtMoney(M.drawn)}</b><span>Vyčerpáno z hypotéky${L.mortgage ? ` z ${fmtMoney(L.mortgage)} (${pctTxt(M.drawn, L.mortgage)})` : ''}</span>
+        ${L.mortgage ? `<div class="rz-paidbar"><i style="width:${Math.min(100, M.drawn / L.mortgage * 100).toFixed(1)}%;background:var(--rz-c-rest)"></i></div>` : ''}</div>
+      <div class="stat"><b>${fmtMoney(M.paid)}</b><span>Odchozí převody celkem (${M.trs.length})</span></div>
+      <div class="stat"><b>${fmtMoney(M.paidHypo)}</b><span>z toho z hypotéky · z vlastních ${fmtMoney(M.paidOwn)}${M.paidUnk ? ` · neurčeno ${fmtMoney(M.paidUnk)}` : ''}</span></div>
+      <div class="stat"><b class="${M.free ? 'rz-over' : 'rz-under'}">${fmtMoney(M.free)}</b><span>Převody bez přiřazení</span></div>
+    </div>
+    <details class="helpbox"><summary>💡 Jak to funguje</summary><p><b>Čerpání hypotéky</b> = co banka uvolnila z úvěru (podle výpisu / oznámení banky).
+      <b>Odchozí převody</b> = co jste skutečně poslali z účtu (stavebníkovi, dodavatelům). U převodu vyber zdroj (z hypotéky / z vlastních)
+      a za co byl – <b>soupis prací</b> (faktura stavebníka) nebo <b>položka rozpočtu</b>; jeden převod jde rozdělit na víc účelů.
+      Dole se pak hlídá, jestli sedí čerpání s převody, soupisy s úhradami a „zaplaceno“ v rozpočtu s tím, co je doloženo převody.</p></details>
+
+    <section class="rz-mv-sec">
+      <h3>🏦 Čerpání hypotéky</h3>
+      <div class="tablewrap"><table class="rz-mvtbl rz-mvdraw"><thead><tr><th>Datum</th><th class="num">Částka</th><th>Poznámka</th><th></th></tr></thead><tbody>
+        ${M.draws.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).map(m => `<tr>
+          <td><input type="date" data-mv="${esc(m.id)}" data-mf="date" data-k="mv|${esc(m.id)}|date" value="${esc(m.date || '')}"></td>
+          <td class="num"><input type="number" step="any" data-mv="${esc(m.id)}" data-mf="amount" data-k="mv|${esc(m.id)}|amount" value="${numIn(m.amount)}" class="rz-inv-amt"></td>
+          <td><input type="text" data-mv="${esc(m.id)}" data-mf="note" data-k="mv|${esc(m.id)}|note" value="${esc(m.note || '')}" placeholder="poznámka (např. 1. čerpání – hrubá stavba)"></td>
+          <td><button type="button" class="rz-icon-btn danger" data-mvdel="${esc(m.id)}" title="Smazat" aria-label="Smazat">🗑</button></td></tr>`).join('') || '<tr><td colspan="4" class="rz-chart-empty">Zatím žádné čerpání.</td></tr>'}
+        </tbody><tfoot><tr class="sum"><td>Celkem</td><td class="num">${fmtMoney(M.drawn)}</td><td colspan="2">${L.mortgage ? `zbývá vyčerpat ${fmtMoney(Math.max(0, L.mortgage - M.drawn))}` : ''}</td></tr></tfoot></table></div>
+      <form class="rz-inv-new rz-mv-new" data-mvnew="cerpani"><b>+ Čerpání</b>
+        <input type="date" name="date" value="${todayISO()}"><input type="number" step="any" name="amount" placeholder="částka Kč" required>
+        <input type="text" name="note" placeholder="poznámka"><button class="btn primary" type="submit">Přidat</button></form>
+    </section>
+
+    <section class="rz-mv-sec">
+      <h3>💸 Odchozí převody (platby ze stavby)</h3>
+      <div class="tablewrap"><table class="rz-mvtbl rz-mvtr">
+        <colgroup><col style="width:150px"><col style="width:180px"><col style="width:130px"><col style="width:150px"><col><col style="width:220px"><col style="width:44px"></colgroup>
+        <thead><tr><th>Datum</th><th>Příjemce</th><th class="num">Částka</th><th>Zdroj</th><th>Za co (soupis / položka rozpočtu)</th><th>Poznámka</th><th></th></tr></thead>
+        <tbody>${M.trs.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || (b.ts || 0) - (a.ts || 0)).map(trRow).join('') || '<tr><td colspan="7" class="rz-chart-empty">Zatím žádné převody.</td></tr>'}</tbody>
+        <tfoot><tr class="sum"><td colspan="2">Celkem</td><td class="num">${fmtMoney(M.paid)}</td><td colspan="4">🏦 ${fmtMoney(M.paidHypo)} · 💶 ${fmtMoney(M.paidOwn)}${M.paidUnk ? ' · ❔ ' + fmtMoney(M.paidUnk) : ''}</td></tr></tfoot>
+      </table></div>
+      <form class="rz-inv-new rz-mv-new" data-mvnew="prevod"><b>+ Převod</b>
+        <input type="date" name="date" value="${todayISO()}"><input type="text" name="who" placeholder="příjemce" value="${esc((M.trs[M.trs.length - 1] || {}).who || '')}">
+        <input type="number" step="any" name="amount" placeholder="částka Kč" required>
+        <select name="src">${PAY_SRC.map(x => `<option value="${x.id}">${x.icon} ${x.id ? (x.id === 'hypo' ? 'z hypotéky' : 'z vlastních') : 'neurčeno'}</option>`).join('')}</select>
+        <select name="to" class="rz-mv-newto">${targetOptionsHTML('')}</select>
+        <input type="text" name="note" placeholder="poznámka"><button class="btn primary" type="submit">Přidat</button></form>
+    </section>
+
+    <section class="rz-mv-sec">
+      <h3>🔎 Kontroly</h3>
+      ${checks.length ? `<div class="rz-chks">${checks.join('')}</div>` : '<p class="rz-chart-empty">Kontroly se ukážou, jakmile zapíšeš čerpání nebo převody.</p>'}
+      ${itemTbl ? `<h4>Položky: zaplaceno v rozpočtu × doloženo převody</h4>${itemTbl}` : ''}
+    </section>`;
+  });
+}
+
+const mvHost = $('viewPenize');
+const mvLog = (m, text) => log({ item:'', name: m.kind === 'cerpani' ? 'Čerpání hypotéky' : 'Převod ' + (m.who || ''), field:'money', to:text });
+mvHost.addEventListener('submit', async e => {
+  const f = e.target.closest('[data-mvnew]'); if(!f) return;
+  e.preventDefault();
+  const kind = f.dataset.mvnew, amount = Number(f.amount.value); if(!(amount > 0)) return;
+  const o = { kind, date: f.date.value || '', amount, note: f.note.value.trim(), ts: Date.now(), by: myName() || '' };
+  if(kind === 'prevod'){ o.who = f.who.value.trim(); o.src = f.src.value; o.alloc = f.to.value ? [{ to: f.to.value, amount }] : []; }
+  try { await backend.addMove(o); mvLog(o, (kind === 'cerpani' ? 'čerpání ' : 'převod ') + fmtMoney(amount) + (o.alloc && o.alloc[0] ? ' → ' + targetLabel(o.alloc[0].to) : '')); }
+  catch(err){ console.error(err); alert('Uložení se nepodařilo.'); }
+});
+mvHost.addEventListener('change', async e => {
+  const el = e.target; const m = moves.find(x => x.id === el.dataset.mv); if(!m) return;
+  try {
+    if(el.dataset.mf){
+      const f = el.dataset.mf; let v = el.value.trim();
+      if(f === 'amount'){ v = v === '' ? 0 : Number(v);
+        const patch = { amount: v }; const al = allocOf(m);
+        if(al.length === 1) patch.alloc = [{ ...al[0], amount: v }];   // jediný účel = celá částka
+        await backend.updateMove(m.id, patch); return; }
+      await backend.updateMove(m.id, { [f]: v });
+      if(f === 'src') mvLog(m, `zdroj ${fmtMoney(m.amount)} → ${srcInfo(v).label}`);
+      return;
+    }
+    if(el.dataset.af){
+      const i = Number(el.dataset.ai); let al = allocOf(m).map(x => ({ ...x }));
+      if(!al.length) al = [{ to:'', amount: Number(m.amount) || 0 }];
+      if(el.dataset.af === 'to') al[i].to = el.value; else al[i].amount = Number(el.value) || 0;
+      al = al.filter((x, j) => x.to || j !== i || al.length > 1);
+      await backend.updateMove(m.id, { alloc: al.filter(x => x.to) });
+      if(el.dataset.af === 'to') mvLog(m, `${fmtMoney(al[i] ? al[i].amount : m.amount)} → ${el.value ? targetLabel(el.value) : 'nepřiřazeno'}`);
+    }
+  } catch(err){ console.error(err); alert('Uložení se nepodařilo.'); }
+});
+mvHost.addEventListener('click', async e => {
+  let b;
+  if((b = e.target.closest('[data-mvdel]'))){
+    const m = moves.find(x => x.id === b.dataset.mvdel); if(!m) return;
+    if(!confirm(`Smazat ${m.kind === 'cerpani' ? 'čerpání' : 'převod'} ${fmtMoney(m.amount)}${m.date ? ' z ' + fmtDate(m.date, { year:true }) : ''}?`)) return;
+    try { await backend.removeMove(m.id); mvLog(m, 'smazáno ' + fmtMoney(m.amount)); } catch(err){ console.error(err); alert('Smazání se nepodařilo.'); }
+    return;
+  }
+  if((b = e.target.closest('[data-mvaadd]'))){
+    const m = moves.find(x => x.id === b.dataset.mvaadd); const al = allocOf(m).map(x => ({ ...x }));
+    const rest = (Number(m.amount) || 0) - allocSum(m);
+    const half = rest > 0.5 ? rest : Math.round((Number(al[al.length - 1].amount) || 0) / 2);
+    if(rest <= 0.5) al[al.length - 1].amount = (Number(al[al.length - 1].amount) || 0) - half;
+    al.push({ to: al[al.length - 1].to, amount: half });
+    await backend.updateMove(m.id, { alloc: al }); return;
+  }
+  if((b = e.target.closest('[data-mvadel]'))){
+    const m = moves.find(x => x.id === b.dataset.mvadel); const al = allocOf(m).filter((x, i) => i !== Number(b.dataset.ai));
+    if(al.length === 1) al[0].amount = Number(m.amount) || 0;
+    await backend.updateMove(m.id, { alloc: al }); return;
+  }
+  if((b = e.target.closest('[data-mvtake]'))){
+    const it = items.find(i => i.id === b.dataset.mvtake); if(!it) return;
+    const ev = evidencedOf(it.id);
+    // zdroj a datum podle převodů, které položku dokládají
+    const rel = moves.filter(isTr).filter(m => allocOf(m).some(x => x.to === 'item:' + it.id || (x.to.startsWith('inv:') && invoices.some(s => 'inv:' + s.id === x.to && (s.lines || []).some(l => l.item === it.id)))));
+    const srcs = [...new Set(rel.map(m => m.src || ''))], date = rel.map(m => m.date).filter(Boolean).sort().pop() || '';
+    if(!confirm(`Nastavit u položky „${it.name}“ zaplaceno ${fmtMoney(ev.total)} podle převodů? Dosavadní platby (${fmtMoney(paidOf(it))}) se nahradí jednou platbou.`)) return;
+    const patch = { ...paymentsPatch([{ id:'', date, amount: Math.round(ev.total * 100) / 100, src: srcs.length === 1 ? srcs[0] : '', note:'podle bankovních převodů', link:'' }]), paidAll:false };
+    await updateItem(it.id, patch, `nahrazeno podle převodů: ${fmtMoney(ev.total)}`);
+  }
+});
+
 /* ---------- pohled: historie změn ---------- */
 function logLine(l, withName){
   const fl = FIELD_LBL[l.field] || l.field || '';
@@ -906,6 +1132,7 @@ function logLine(l, withName){
   if(l.field === 'item') what = esc(l.to);
   else if(l.field === 'payments') what = 'platby: ' + esc(l.to);
   else if(l.field === 'invoice') what = '🧾 ' + esc(l.to);
+  else if(l.field === 'money') what = '💸 ' + esc(l.to);
   else if(l.field === 'limits') what = `${esc(l.from)} → <b>${esc(l.to)}</b>`;
   else what = `${esc(fl)}: <s>${esc(l.from)}</s> → <b>${esc(l.to)}</b>`;
   const time = new Date(l.ts).toLocaleTimeString('cs-CZ', { hour:'2-digit', minute:'2-digit' });
@@ -979,6 +1206,10 @@ function renderItem(){
     <div class="rz-seg rz-seg-sm rz-item-tabs" role="tablist">${tabs.map(([id, l]) => `<button type="button" role="tab" data-itab="${id}" class="${itemTab === id ? 'on' : ''}">${l}</button>`).join('')}</div>
 
     <div class="rz-itab" ${itemTab === 'platby' ? '' : 'hidden'}>
+      ${(() => { const ev = evidencedOf(it.id); if(!ev.total) return '';
+        const ok = Math.abs(ev.total - paid) < 1;
+        return `<p class="rz-evid ${ok ? 'ok' : 'warn'}">💸 Doloženo bankovními převody: <b>${fmtMoney(ev.total)}</b>${ev.share ? ` (přímo ${fmtMoney(ev.direct)} + podíl z uhrazených soupisů ${fmtMoney(ev.share)})` : ''}
+          · v rozpočtu zaplaceno ${fmtMoney(paid)} ${ok ? '✓ sedí' : `⚠️ rozdíl ${fmtMoney(paid - ev.total)}`} · <button type="button" class="rz-linkbtn" data-goto-view="penize">Peníze →</button></p>`; })()}
       <div class="rz-paidall${it.paidAll ? ' on' : ''}">
         <label class="rz-item-check"><input type="checkbox" data-id="${esc(it.id)}" data-field="paidAll"${it.paidAll ? ' checked' : ''}>
           <span><b>✅ Zaplaceno celé</b> – konkrétní platby neznám${est ? ` (počítá se celý odhad ${fmtMoney(est)})` : ' (položka zatím nemá cenu)'}</span></label>
@@ -1174,13 +1405,14 @@ function render(){
   else if(view === 'souhrn') renderSummary();
   else if(view === 'grafy') renderCharts();
   else if(view === 'fakturace') renderInvoices();
+  else if(view === 'penize') renderMoney();
   else renderHistory();
   if(openItemId) renderItem();
 }
 function applyViewVisibility(){
   document.querySelectorAll('[data-view]').forEach(b => { const on = b.dataset.view === view; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
   $('viewTabulka').hidden = view !== 'tabulka'; $('viewSouhrn').hidden = view !== 'souhrn';
-  $('viewGrafy').hidden = view !== 'grafy'; $('viewHistorie').hidden = view !== 'historie'; $('viewFakturace').hidden = view !== 'fakturace';
+  $('viewGrafy').hidden = view !== 'grafy'; $('viewHistorie').hidden = view !== 'historie'; $('viewFakturace').hidden = view !== 'fakturace'; $('viewPenize').hidden = view !== 'penize';
   $('tableFilters').hidden = view !== 'tabulka';
 }
 function setView(v){
@@ -1238,6 +1470,7 @@ backend = await createBudgetStore({
   onCategories: (list) => { categories = list; render(); },
   onLimits: (obj) => { limits = obj; render(); },
   onLog: (list) => { logs = list; if(view === 'historie' || openItemId) render(); },
+  onMoves: (list) => { moves = list.slice(); render(); },
   onInvoices: (list) => { invoices = list.slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || (a.ts || 0) - (b.ts || 0)); render(); },
   onStatus: (kind, html) => {
     setStatus(kind, html);

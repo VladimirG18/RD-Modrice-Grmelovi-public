@@ -1133,6 +1133,42 @@ a.uk-chip:hover{ border-color:var(--accent); color:var(--accent-ink); text-decor
   .rz-inv-new input{ width:100% !important; }
 }
 
+/* ---------- Rozpočet: peníze (čerpání hypotéky, převody, kontroly) ---------- */
+.rz-mv-sec{ margin:18px 0 22px; }
+.rz-mv-sec h3{ margin:0 0 8px; font-size:1.02rem; }
+.rz-mv-sec h4{ margin:16px 0 8px; font-size:.92rem; }
+.rz-mv-new{ margin-top:8px; }
+.rz-mv-new select{ font:inherit; font-size:.86rem; color:var(--text); background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:6px 8px; max-width:280px; }
+.rz-mv-new input[name="who"]{ width:160px; } .rz-mv-new input[name="amount"]{ width:140px; } .rz-mv-new input[name="note"]{ flex:1 1 160px; }
+.tablewrap .rz-mvtr{ min-width:1080px; table-layout:fixed; }
+.tablewrap .rz-mvdraw{ min-width:560px; }
+.rz-mvtbl th, .rz-mvtbl td{ padding:4px 6px; vertical-align:top; }
+.rz-mvtbl input, .rz-mvtbl select{ font:inherit; font-size:.85rem; color:var(--text); background:transparent; border:1px solid transparent; border-radius:7px; padding:5px 6px; width:100%; }
+.rz-mvtbl input:hover, .rz-mvtbl select:hover{ border-color:var(--border); }
+.rz-mvtbl input:focus, .rz-mvtbl select:focus{ border-color:var(--accent); outline:none; background:var(--bg); }
+.rz-mvtbl input[type="number"]{ text-align:right; font-variant-numeric:tabular-nums; }
+.rz-mvtbl .rz-mv-src{ border-radius:999px; border:1px solid var(--border); font-size:.78rem; font-weight:600; }
+.rz-mvtbl .rz-mv-src.src-hypo{ color:var(--accent-ink); border-color:color-mix(in srgb, var(--accent) 40%, transparent); }
+.rz-mvtbl .rz-mv-src.src-vlastni{ color:var(--ok); border-color:color-mix(in srgb, var(--ok) 45%, transparent); }
+.rz-mvtbl .rz-mv-src.src-none{ color:var(--warn); border-style:dashed; }
+.rz-mv-arow{ display:flex; gap:4px; align-items:center; }
+.rz-mv-arow select{ flex:1 1 auto; min-width:0; }
+.rz-mv-arow input{ flex:0 0 110px; width:110px; }
+.rz-mvtr tr.is-free .rz-mv-arow select{ border-color:color-mix(in srgb, var(--warn) 50%, transparent); border-style:dashed; color:var(--muted); }
+.rz-mvtr tr.is-set .rz-mv-arow select{ color:var(--ok); font-weight:600; }
+.rz-mv-afoot{ display:flex; gap:10px; flex-wrap:wrap; font-size:.76rem; padding:0 6px; }
+.rz-chks{ display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:10px; }
+.rz-chk{ border:1px solid var(--border); border-radius:12px; padding:10px 13px; background:var(--surface); font-size:.86rem; }
+.rz-chk p{ margin:4px 0 0; color:var(--muted); } .rz-chk p b{ color:var(--text); }
+.rz-chk.ok{ border-color:color-mix(in srgb, var(--ok) 45%, transparent); background:var(--ok-soft); }
+.rz-chk.warn{ border-color:color-mix(in srgb, var(--warn) 50%, transparent); background:var(--warn-soft); }
+.rz-mvchk td .sub{ display:block; color:var(--muted); font-size:.74rem; }
+.rz-mvchk tr.warn td:first-child{ border-left:3px solid var(--warn); }
+.rz-mv-take{ padding:4px 10px; font-size:.78rem; }
+.rz-evid{ font-size:.84rem; padding:8px 12px; border-radius:10px; margin:0 0 12px; border:1px solid var(--border); }
+.rz-evid.ok{ background:var(--ok-soft); border-color:color-mix(in srgb, var(--ok) 40%, transparent); }
+.rz-evid.warn{ background:var(--warn-soft); border-color:color-mix(in srgb, var(--warn) 45%, transparent); }
+
 /* ---------- Rozpočet – tabulka ---------- */
 .rz-cat{ margin:0 0 30px; }
 .rz-cat-head{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin:0 0 10px; }
