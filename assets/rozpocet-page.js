@@ -6,16 +6,16 @@
    Data: assets/rozpocet.js (Firestore realtime → fallback localStorage).
    ============================================================ */
 import { createBudgetStore, esc, fmtMoney, itemOfficialTotal, itemEstimateTotal, fetchPriceFromLink,
-  inBudget, STAGES, PAY_SRC, paymentsOf, paidOf, paidExtraOf, paymentsPatch } from './rozpocet.js?v=20261129d';
+  inBudget, STAGES, PAY_SRC, paymentsOf, paidOf, paidExtraOf, paymentsPatch } from './rozpocet.js?v=20261129e';
 import { AUTHORS, myName, setMyName, fold, fmtDate, todayISO } from './store.js';
 import { online, listDocs, localList } from './data.js';
 
 const $ = id => document.getElementById(id);
 const statusEl = $('status'), footEl = $('footnote'), statsEl = $('stats'), rootEl = $('root');
-const VIEWS = ['tabulka', 'souhrn', 'grafy', 'fakturace', 'penize', 'historie'];
+const VIEWS = ['tabulka', 'souhrn', 'grafy', 'vychozi', 'fakturace', 'penize', 'historie'];
 const VIEW_KEY = 'rdmodrice-rozpocet-pohled';
 
-let items = [], categories = [], limits = null, logs = [], choices = [], invoices = [], moves = [], backend = null;
+let items = [], categories = [], limits = null, logs = [], choices = [], invoices = [], moves = [], plans = [], backend = null;
 let view = 'tabulka', filter = 'vse', query = '';
 let openItemId = null;
 
@@ -89,7 +89,7 @@ function lim(){
 /* ---------- historie změn ---------- */
 const FIELD_LBL = { name:'název', qty:'množství', unit:'jednotka', priceOff:'Kč/j. oficiální', priceUnoff:'Kč/j. odhad',
   category:'kategorie', excluded:'počítání do rozpočtu', paidAll:'zaplaceno celé (bez rozpisu)', paidAllSrc:'zdroj „zaplaceno celé"', stage:'stav ceny', planDate:'plánovaná platba', choice:'napojený výběr',
-  link:'odkaz', note:'poznámka', payments:'platby', item:'položka', limits:'limity', invoice:'fakturace', money:'peníze' };
+  link:'odkaz', note:'poznámka', payments:'platby', item:'položka', limits:'limity', invoice:'fakturace', money:'peníze', plan:'plán' };
 function fmtVal(field, v){
   if(field === 'stage') return stageInfo(v).label;
   if(field === 'paidAll') return v ? 'ano' : 'ne';
@@ -296,6 +296,8 @@ function rowHTML(it){
     if(off == null) totalHtml += `<span class="sub">oficiálně –</span>`;
     else if(est !== off) totalHtml += `<span class="sub">oficiálně ${fmtMoney(off)} (${est > off ? '+' : '−'}${fmtMoney(Math.abs(est - off))})</span>`;
   }
+  { const b = baselineOf(it.id); if(b.lines.length && Math.round(b.sum) !== Math.round(off ?? -1))
+      totalHtml += `<span class="sub rz-basesub" title="Výchozí plán (${esc(basePlanLabel())}) – řádky: ${esc(b.lines.map(l => l.name).join(', '))}">📜 výchozí ${fmtMoney(b.sum)}</span>`; }
   const link = it.link || '';
   const on = inBudget(it), full = isPaidFull(it);
   const pays = paymentsOf(it), paid = paidOf(it);
@@ -435,6 +437,7 @@ function renderSummary(){
     return `<tr>
       <td class="rz-sum-name" data-label="Kategorie"><button type="button" class="rz-linkbtn" data-goto-cat="${esc(r.cat.id)}">${r.cat.icon} ${esc(r.cat.name)}</button></td>
       <td class="num" data-label="Položek">${r.counted.length}${r.noPrice ? `<span class="sub rz-over">${r.noPrice} bez ceny</span>` : ''}${r.exN ? `<span class="sub">+ ${r.exN} mimo rozpočet</span>` : ''}</td>
+      <td class="num rz-basecol" data-label="Výchozí plán">${(() => { const v = r.list.reduce((a, it) => a + baselineOf(it.id).sum, 0); return v ? fmtMoney(v) : '–'; })()}</td>
       <td class="num" data-label="Oficiální">${fmtMoney(r.off)}</td>
       <td class="num" data-label="Odhad"><b>${fmtMoney(r.est)}</b></td>
       <td class="num ${diff > 0 ? 'rz-over' : (diff < 0 ? 'rz-under' : '')}" data-label="Rozdíl">${diff ? (diff > 0 ? '+' : '') + fmtMoney(diff) : '–'}</td>
@@ -445,18 +448,18 @@ function renderSummary(){
       ${limCol ? `<td class="num" data-label="% limitu">${pctTxt(r.est, L.total)}</td>` : ''}
     </tr>`;
   }).join('');
-  const resRow = G.reserve > 0 ? `<tr class="rz-sum-lim"><td colspan="3">Rezerva na nepředvídané (${fmtPct(L.reservePct)} % z odhadu)</td><td class="num"><b>${fmtMoney(G.reserve)}</b></td>
+  const resRow = G.reserve > 0 ? `<tr class="rz-sum-lim"><td colspan="4">Rezerva na nepředvídané (${fmtPct(L.reservePct)} % z odhadu)</td><td class="num"><b>${fmtMoney(G.reserve)}</b></td>
       <td colspan="${limCol ? 6 : 5}">odhad s rezervou ${fmtMoney(G.need)}</td></tr>` : '';
   $('viewSouhrn').innerHTML = `<div class="tablewrap"><table class="rz-sumtbl">
-    <thead><tr><th>Kategorie</th><th class="num">Položek</th><th class="num">Oficiální</th><th class="num">Odhad</th><th class="num">Rozdíl</th>
+    <thead><tr><th>Kategorie</th><th class="num">Položek</th><th class="num" title="Výchozí plán před zahájením stavby (pohled 📜 Výchozí plán)">Výchozí plán</th><th class="num">Oficiální</th><th class="num">Odhad</th><th class="num">Rozdíl</th>
       <th class="num">Zaplaceno</th><th class="num" title="Podle soupisů prací / faktur (pohled 🧾 Fakturace)">Fakturováno</th><th class="num">Zbývá zaplatit</th><th>Podíl na odhadu</th>${limCol ? '<th class="num">% limitu</th>' : ''}</tr></thead>
     <tbody>${tr}
-    <tr class="sum"><td>Celkem</td><td class="num">${items.length - G.exN}</td><td class="num">${fmtMoney(G.off)}</td><td class="num">${fmtMoney(G.est)}</td>
+    <tr class="sum"><td>Celkem</td><td class="num">${items.length - G.exN}</td><td class="num">${(() => { const p = basePlan(); if(!p) return '–'; const t = planTotals(p); return fmtMoney(t.all) + (t.unassigned ? `<span class="sub">z toho nenapojeno ${fmtMoney(t.unassigned)}</span>` : ''); })()}</td><td class="num">${fmtMoney(G.off)}</td><td class="num">${fmtMoney(G.est)}</td>
       <td class="num ${G.est > G.off ? 'rz-over' : (G.est < G.off ? 'rz-under' : '')}">${G.est !== G.off ? (G.est > G.off ? '+' : '') + fmtMoney(G.est - G.off) : '–'}</td>
       <td class="num rz-paid">${fmtMoney(G.paid)}${G.paid ? `<span class="sub rz-srcsub">${srcBreakdown({ hypo:G.hypo, vlastni:G.own, '':G.unk })}</span>` : ''}</td><td class="num">${(() => { const t = invTotals(); return t.assigned ? fmtMoney(t.assigned) + (t.unassigned ? `<span class="sub">+ nepřiřazeno ${fmtMoney(t.unassigned)}</span>` : '') : '–'; })()}</td><td class="num">${fmtMoney(Math.max(0, G.est - G.paid))}</td><td>100 %</td>
       ${limCol ? `<td class="num">${pctTxt(G.est, L.total)}</td>` : ''}</tr>
     ${resRow}
-    ${limCol ? `<tr class="rz-sum-lim"><td colspan="3">Celkový limit (hypotéka ${fmtMoney(L.mortgage || 0)} + vlastní ${fmtMoney(L.own || 0)})</td>
+    ${limCol ? `<tr class="rz-sum-lim"><td colspan="4">Celkový limit (hypotéka ${fmtMoney(L.mortgage || 0)} + vlastní ${fmtMoney(L.own || 0)})</td>
       <td class="num"><b>${fmtMoney(L.total)}</b></td><td class="num ${L.total - G.need < 0 ? 'rz-over' : 'rz-under'}">${L.total - G.need < 0 ? '−' : '+'}${fmtMoney(Math.abs(L.total - G.need))}</td>
       <td colspan="5">${L.total - G.need < 0 ? '⚠️ přes limit' : 'volné do limitu'}${G.reserve > 0 ? ' (s rezervou)' : ''}</td></tr>` : ''}
     </tbody></table></div>
@@ -1291,6 +1294,165 @@ $('bulkBar').addEventListener('click', async e => {
 });
 $('bulkBar').addEventListener('change', async e => { if(e.target.dataset.bact === 'cat' && e.target.value){ await moveToCategory([...bulkSel], e.target.value); } });
 
+/* ---------- verze plánu: výchozí plán (realizační rozpočet před stavbou) a další verze ----------
+   Kolekce rozpocet_plany. Výchozí verze (`isBase`, jinak nejstarší) je nejstarší úroveň plánování:
+   výchozí plán → oficiální (rozpočet k hypotéce) → aktuální odhad → fakturováno → zaplaceno.
+   Řádek plánu se napojí na položku rozpočtu (`item`), tak jde porovnat vývoj ceny po položkách i celkem. */
+let planSel = null;
+const planLineTotal = l => { const t = Number(l.total); if(l.total !== null && l.total !== undefined && l.total !== '' && isFinite(t)) return t; const q = Number(l.qty), p = Number(l.price); return isFinite(q) && isFinite(p) ? q * p : 0; };
+const basePlan = () => plans.find(p => p.isBase) || plans[0] || null;
+const basePlanLabel = () => { const p = basePlan(); return p ? (p.title || 'výchozí plán') + (p.date ? ', ' + fmtDate(p.date, { year:true }) : '') : ''; };
+const planLineItem = l => (l.item && items.some(i => i.id === l.item)) ? l.item : '';
+function baselineOf(itemId){
+  const p = basePlan(); const out = { sum:0, lines:[] }; if(!p) return out;
+  (p.lines || []).forEach(l => { if(l.item === itemId){ out.sum += planLineTotal(l); out.lines.push(l); } });
+  return out;
+}
+function planTotals(p){
+  let inSum = 0, all = 0, assigned = 0, unassigned = 0;
+  (p.lines || []).forEach(l => { const t = planLineTotal(l); all += t; if(l.inSum !== false) inSum += t; if(planLineItem(l)) assigned += t; else unassigned += t; });
+  return { inSum, all, outSum: all - inSum, assigned, unassigned, doc: Number(p.total) || 0 };
+}
+
+function planLineRow(p, l){
+  const k = f => `data-k="pl|${esc(p.id)}|${esc(l.id)}|${f}"`, d = f => `data-plan="${esc(p.id)}" data-line="${esc(l.id)}" data-pf="${f}" ${k(f)}`;
+  const it = items.find(i => i.id === planLineItem(l)), t = planLineTotal(l);
+  let cmp = '';
+  if(it){ const e = itemEstimateTotal(it) || 0, b = baselineOf(it.id), isB = basePlan() && basePlan().id === p.id;
+    cmp = `<span title="Dnešní odhad položky „${esc(it.name)}“${b.lines.length > 1 ? ` – ve výchozím plánu ji tvoří ${b.lines.length} řádky (${fmtMoney(b.sum)})` : ''}">${fmtMoney(e)}</span>` +
+      (isB ? `<span class="sub ${e > b.sum ? 'rz-over' : (e < b.sum ? 'rz-under' : '')}">${b.lines.length > 1 ? 'za ' + b.lines.length + ' řádky ' : ''}${e === b.sum ? '=' : (e > b.sum ? '+' : '−') + fmtMoney(Math.abs(e - b.sum))}</span>` : ''); }
+  return `<tr class="${it ? 'is-set' : 'is-free'}${l.inSum === false ? ' is-out' : ''}">
+    <td><input type="text" ${d('name')} value="${esc(l.name || '')}" title="${esc(l.name || '')}">${l.note ? `<span class="rz-inv-why">${esc(l.note)}</span>` : ''}</td>
+    <td class="num"><input type="number" step="any" ${d('qty')} value="${numIn(l.qty)}" placeholder="–"></td>
+    <td><input type="text" ${d('unit')} value="${esc(l.unit || '')}" placeholder="MJ" class="rz-inv-unit"></td>
+    <td class="num"><input type="number" step="any" ${d('price')} value="${numIn(l.price)}" placeholder="–"></td>
+    <td class="num"><b>${fmtMoney(t)}</b></td>
+    <td class="rz-pl-in"><input type="checkbox" ${d('inSum')}${l.inSum === false ? '' : ' checked'} title="Počítá se do součtu dokladu (některé položky byly v plánu vedené mimo součet)"></td>
+    <td class="rz-inv-item"><select ${d('item')} title="Položka dnešního rozpočtu, které řádek odpovídá">${itemOptionsHTML(planLineItem(l))}</select></td>
+    <td class="num rz-pl-cmp">${cmp}</td>
+    <td class="rz-inv-act"><button type="button" class="rz-icon-btn" data-plsplit="${esc(p.id)}" data-line="${esc(l.id)}" title="Rozdělit řádek (např. zdivo na 1. a 2. NP)">✂</button>
+      <button type="button" class="rz-icon-btn danger" data-pldelline="${esc(p.id)}" data-line="${esc(l.id)}" title="Smazat řádek" aria-label="Smazat řádek">🗑</button></td>
+  </tr>`;
+}
+const planNewForm = () => `<form class="rz-inv-new" id="planNew"><b>+ Nová verze plánu</b><input type="text" name="title" placeholder="název (např. Rozpočet II)" required>
+  <input type="date" name="date"><input type="text" name="author" placeholder="autor"><button class="btn" type="submit">Založit</button></form>`;
+
+function renderPlans(){
+  const host = $('viewVychozi');
+  const levels = `<div class="rz-levels" title="Úrovně plánování rozpočtu – od nejstarší">
+      <span class="on">📜 Výchozí plán<small>před stavbou</small></span><i>→</i><span>🏦 Oficiální<small>rozpočet k hypotéce</small></span><i>→</i><span>💭 Aktuální odhad<small>nabídky a odhady</small></span><i>→</i><span>🧾 Fakturováno<small>soupisy prací</small></span><i>→</i><span>💸 Zaplaceno<small>platby a převody</small></span></div>`;
+  if(!plans.length){ host.innerHTML = levels + `<p class="rz-chart-empty">Zatím tu není žádná verze plánu. Založ ji formulářem (např. realizační rozpočet od stavitele před zahájením stavby).</p>${planNewForm()}`; return; }
+  if(!plans.some(p => p.id === planSel)) planSel = (basePlan() || plans[0]).id;
+  const p = plans.find(x => x.id === planSel), t = planTotals(p), G = grandTotals(), isBase = basePlan() && basePlan().id === p.id;
+  const byItem = new Map(); (p.lines || []).forEach(l => { const id = planLineItem(l); if(!id) return; byItem.set(id, (byItem.get(id) || 0) + planLineTotal(l)); });
+  const cmpRows = [...byItem].map(([id, b]) => { const it = items.find(i => i.id === id); return { it, b, off: itemOfficialTotal(it), e: itemEstimateTotal(it) || 0 }; })
+    .sort((a, b) => Math.abs(b.e - b.b) - Math.abs(a.e - a.b));
+  const cmpE = cmpRows.reduce((a, r) => a + r.e, 0), cmpB = cmpRows.reduce((a, r) => a + r.b, 0);
+  const notIn = items.filter(it => inBudget(it) && !byItem.has(it.id) && (itemEstimateTotal(it) || 0) > 0);
+  const notInSum = notIn.reduce((a, it) => a + (itemEstimateTotal(it) || 0), 0);
+  keepFocus(host, () => {
+    host.innerHTML = `
+    ${plans.length > 1 ? `<div class="rz-seg rz-seg-sm rz-pl-tabs">${plans.map(x => `<button type="button" data-plsel="${esc(x.id)}" class="${x.id === p.id ? 'on' : ''}">${x === basePlan() ? '📜 ' : ''}${esc(x.title || 'plán')}${x.date ? ' · ' + fmtDate(x.date, { year:true }) : ''}</button>`).join('')}</div>` : ''}
+    ${levels}
+    <div class="stats rz-inv-stats">
+      <div class="stat"><b>${fmtMoney(t.inSum)}</b><span>Součet ${isBase ? 'výchozího plánu' : 'plánu'} (jak je na dokladu)</span></div>
+      <div class="stat"><b>${fmtMoney(t.all)}</b><span>včetně položek vedených mimo součet (+${fmtMoney(t.outSum)})</span></div>
+      <div class="stat"><b>${fmtMoney(G.off)}</b><span>Dnes oficiální rozpočet · ${G.off >= t.all ? '+' : '−'}${fmtMoney(Math.abs(G.off - t.all))}</span></div>
+      <div class="stat"><b class="${G.est > t.all ? 'rz-over' : 'rz-under'}">${fmtMoney(G.est)}</b><span>Dnes aktuální odhad · ${G.est >= t.all ? '+' : '−'}${fmtMoney(Math.abs(G.est - t.all))} (${pctTxt(G.est - t.all, t.all)})</span></div>
+    </div>
+    <section class="rz-inv open"><div class="rz-inv-body">
+      <div class="rz-inv-meta">
+        <label>Název <input type="text" data-k="plh|${esc(p.id)}|title" data-planh="${esc(p.id)}" data-hf="title" value="${esc(p.title || '')}"></label>
+        <label>Datum <input type="date" data-k="plh|${esc(p.id)}|date" data-planh="${esc(p.id)}" data-hf="date" value="${esc(p.date || '')}"></label>
+        <label>Autor <input type="text" data-k="plh|${esc(p.id)}|author" data-planh="${esc(p.id)}" data-hf="author" value="${esc(p.author || '')}"></label>
+        <label>Součet dle dokladu (Kč) <input type="number" step="any" data-k="plh|${esc(p.id)}|total" data-planh="${esc(p.id)}" data-hf="total" value="${numIn(p.total)}"></label>
+        <label class="rz-inv-wide">Poznámka <input type="text" data-k="plh|${esc(p.id)}|note" data-planh="${esc(p.id)}" data-hf="note" value="${esc(p.note || '')}"></label>
+        <label class="rz-inv-wide">Odkaz na zdroj <input type="url" data-k="plh|${esc(p.id)}|link" data-planh="${esc(p.id)}" data-hf="link" value="${esc(p.link || '')}" placeholder="odkaz na tabulku / e-mail…">${p.link ? ` <a href="${esc(p.link)}" target="_blank" rel="noopener">🔗</a>` : ''}</label>
+      </div>
+      <p class="rz-inv-hzs">${isBase ? '📜 Tato verze je <b>výchozí plán</b> – porovnává se s ní tabulka, Souhrn i Detail položek.' : `<button type="button" class="btn" data-plbase="${esc(p.id)}">📜 Nastavit jako výchozí plán</button>`}
+        ${t.doc && Math.abs(t.doc - t.inSum) >= 1 ? ` · <span class="rz-over">⚠️ součet řádků ${fmtMoney(t.inSum)} se liší od dokladu ${fmtMoney(t.doc)}</span>` : (t.doc ? ' · <span class="rz-under">✓ součet sedí s dokladem</span>' : '')}
+        ${t.unassigned ? ` · <span class="rz-over">nenapojeno na položky rozpočtu ${fmtMoney(t.unassigned)}</span>` : ' · <span class="rz-under">✓ vše napojeno na položky</span>'}</p>
+      <div class="tablewrap"><table class="rz-invtbl rz-pltbl">
+        <colgroup><col><col style="width:84px"><col style="width:64px"><col style="width:104px"><col style="width:120px"><col style="width:66px"><col style="width:270px"><col style="width:140px"><col style="width:64px"></colgroup>
+        <thead><tr><th>Položka plánu</th><th class="num">Množství</th><th>MJ</th><th class="num">Jedn. cena</th><th class="num">Celkem</th><th title="Počítá se do součtu dokladu">V součtu</th><th>Položka dnešního rozpočtu</th><th class="num" title="Dnešní odhad napojené položky a rozdíl proti plánu">Dnes odhad</th><th></th></tr></thead>
+        <tbody>${(p.lines || []).map(l => planLineRow(p, l)).join('')}</tbody>
+        <tfoot><tr class="rz-inv-add"><td colspan="9"><input type="text" data-pladd="${esc(p.id)}" data-k="pladd|${esc(p.id)}" data-keepval="1" placeholder="+ Přidat řádek plánu (název, Enter)…"></td></tr>
+          <tr class="sum"><td colspan="4">Součet (v součtu dokladu)</td><td class="num">${fmtMoney(t.inSum)}</td><td colspan="4">${t.outSum ? `+ mimo součet ${fmtMoney(t.outSum)} = <b>${fmtMoney(t.all)}</b>` : ''}</td></tr></tfoot>
+      </table></div>
+    </div></section>
+    ${cmpRows.length ? `<h3 class="rz-pl-h">Vývoj po položkách: ${isBase ? 'výchozí plán' : 'plán'} → dnes</h3>
+      <div class="tablewrap"><table class="rz-mvchk rz-plcmp"><thead><tr><th>Položka rozpočtu</th><th class="num">${isBase ? 'Výchozí plán' : 'Plán'}</th><th class="num">Oficiální</th><th class="num">Aktuální odhad</th><th class="num">Změna</th></tr></thead><tbody>
+      ${cmpRows.map(r => `<tr><td><button type="button" class="rz-linkbtn" data-open="${esc(r.it.id)}" data-tab="stav">${esc(r.it.name)}</button></td><td class="num">${fmtMoney(r.b)}</td><td class="num">${fmtMoney(r.off)}</td><td class="num">${fmtMoney(r.e)}</td>
+        <td class="num ${r.e > r.b ? 'rz-over' : (r.e < r.b ? 'rz-under' : '')}">${r.e === r.b ? '=' : (r.e > r.b ? '+' : '−') + fmtMoney(Math.abs(r.e - r.b))}</td></tr>`).join('')}
+      </tbody><tfoot><tr class="sum"><td>Napojené položky celkem</td><td class="num">${fmtMoney(cmpB)}</td><td></td><td class="num">${fmtMoney(cmpE)}</td><td class="num ${cmpE > cmpB ? 'rz-over' : 'rz-under'}">${(cmpE >= cmpB ? '+' : '−') + fmtMoney(Math.abs(cmpE - cmpB))}</td></tr>
+      ${notIn.length ? `<tr><td colspan="3">Položky, které v plánu nebyly (${notIn.length}: ${esc(notIn.slice(0, 6).map(i => i.name).join(', '))}${notIn.length > 6 ? '…' : ''})</td><td class="num">${fmtMoney(notInSum)}</td><td class="num rz-over">+${fmtMoney(notInSum)}</td></tr>` : ''}
+      </tfoot></table></div>` : ''}
+    <div class="rz-pl-foot">${planNewForm()}<button type="button" class="rz-icon-btn danger" data-pldel="${esc(p.id)}">🗑 Smazat tuto verzi plánu</button></div>`;
+  });
+}
+
+const plHost = $('viewVychozi');
+const planLog = (p, text) => log({ item:'', name: p.title || 'plán', field:'plan', to:text });
+async function savePlanLines(p, lines){ try { await backend.updatePlan(p.id, { lines }); } catch(err){ console.error(err); alert('Uložení se nepodařilo.'); } }
+plHost.addEventListener('click', async e => {
+  let b;
+  if((b = e.target.closest('[data-plsel]'))){ planSel = b.dataset.plsel; render(); return; }
+  const P = id => plans.find(x => x.id === id);
+  if((b = e.target.closest('[data-plbase]'))){
+    const p = P(b.dataset.plbase); for(const x of plans){ if(!!x.isBase !== (x.id === p.id)) await backend.updatePlan(x.id, { isBase: x.id === p.id }); }
+    planLog(p, 'nastaven jako výchozí plán'); return;
+  }
+  if((b = e.target.closest('[data-plsplit]'))){
+    const p = P(b.dataset.plsplit); const lines = (p.lines || []).slice(); const i = lines.findIndex(x => x.id === b.dataset.line); if(i < 0) return;
+    const l = lines[i], q = Number(l.qty), byQty = isFinite(q) && q > 0 && l.price != null;
+    const v = prompt(`Rozdělit „${l.name}“${byQty ? ` (${String(q).replace('.', ',')} ${l.unit || ''})` : ''}. ${byQty ? 'Kolik z množství' : 'Kolik Kč'} oddělit do nového řádku?`, byQty ? String(Math.round(q / 2)) : String(Math.round(planLineTotal(l) / 2)));
+    if(v == null) return; const part = Number(String(v).replace(/\s/g, '').replace(',', '.')); if(!(part > 0)) return;
+    const n2 = { ...l, id: 'pl' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), item:'', note: (l.note ? l.note + ' · ' : '') + 'část rozděleného řádku' };
+    if(byQty){ lines[i] = { ...l, qty: q - part, total: null }; n2.qty = part; n2.total = null; }
+    else { const t = planLineTotal(l); lines[i] = { ...l, total: t - part }; n2.total = part; }
+    lines.splice(i + 1, 0, n2); await savePlanLines(p, lines); return;
+  }
+  if((b = e.target.closest('[data-pldelline]'))){
+    const p = P(b.dataset.pldelline); const l = (p.lines || []).find(x => x.id === b.dataset.line); if(!l || !confirm('Smazat řádek plánu „' + l.name + '“?')) return;
+    await savePlanLines(p, p.lines.filter(x => x.id !== l.id)); return;
+  }
+  if((b = e.target.closest('[data-pldel]'))){
+    const p = P(b.dataset.pldel); if(!p || !confirm(`Smazat celou verzi plánu „${p.title}“ (${(p.lines || []).length} řádků)?`)) return;
+    try { await backend.removePlan(p.id); planLog(p, 'smazána verze plánu'); planSel = null; } catch(err){ console.error(err); alert('Smazání se nepodařilo.'); }
+  }
+});
+plHost.addEventListener('change', async e => {
+  const el = e.target;
+  if(el.dataset.planh){
+    const p = plans.find(x => x.id === el.dataset.planh); if(!p) return; let v = el.value.trim(); if(el.dataset.hf === 'total') v = v === '' ? null : Number(v);
+    try { await backend.updatePlan(p.id, { [el.dataset.hf]: v }); } catch(err){ console.error(err); alert('Uložení se nepodařilo.'); } return;
+  }
+  if(el.dataset.plan && el.dataset.line){
+    const p = plans.find(x => x.id === el.dataset.plan); if(!p) return;
+    const lines = (p.lines || []).map(l => ({ ...l })); const l = lines.find(x => x.id === el.dataset.line); if(!l) return;
+    const f = el.dataset.pf;
+    if(f === 'inSum') l.inSum = el.checked;
+    else if(f === 'qty' || f === 'price'){ const v = el.value === '' ? null : Number(el.value); l[f] = v != null && isFinite(v) ? v : null; l.total = null; }
+    else l[f] = el.value.trim();
+    await savePlanLines(p, lines);
+    if(f === 'item') planLog(p, `řádek „${l.name}“ → ${l.item ? itemName(l.item) : 'nenapojeno'}`);
+  }
+});
+plHost.addEventListener('keydown', async e => {
+  const el = e.target;
+  if(e.key === 'Enter' && el.dataset.pladd){
+    e.preventDefault(); const name = el.value.trim(); if(!name) return;
+    const p = plans.find(x => x.id === el.dataset.pladd); if(!p) return; el.value = '';
+    await savePlanLines(p, [...(p.lines || []), { id: 'pl' + Date.now().toString(36), name, qty:null, unit:'', price:null, total:null, inSum:true, item:'', note:'' }]);
+  } else if(e.key === 'Enter' && el.matches('input[data-plan], input[data-planh]')) el.blur();
+});
+plHost.addEventListener('submit', async e => {
+  if(e.target.id !== 'planNew') return; e.preventDefault();
+  const f = e.target; const o = { title: f.title.value.trim(), date: f.date.value || '', author: f.author.value.trim(), note:'', link:'', total:null, isBase: !plans.length, lines:[], ts: Date.now(), by: myName() || '' };
+  if(!o.title) return;
+  try { const ref = await backend.addPlan(o); planSel = (ref && ref.id) || o.id || null; planLog(o, 'založena verze plánu'); render(); } catch(err){ console.error(err); alert('Založení se nepodařilo.'); }
+});
+
 /* ---------- pohled: historie změn ---------- */
 function logLine(l, withName){
   const fl = FIELD_LBL[l.field] || l.field || '';
@@ -1301,6 +1463,7 @@ function logLine(l, withName){
   else if(l.field === 'payments') what = 'platby: ' + esc(l.to);
   else if(l.field === 'invoice') what = '🧾 ' + esc(l.to);
   else if(l.field === 'money') what = '💸 ' + esc(l.to);
+  else if(l.field === 'plan') what = '📜 ' + esc(l.to);
   else if(l.field === 'limits') what = `${esc(l.from)} → <b>${esc(l.to)}</b>`;
   else what = `${esc(fl)}: <s>${esc(l.from)}</s> → <b>${esc(l.to)}</b>`;
   const time = new Date(l.ts).toLocaleTimeString('cs-CZ', { hour:'2-digit', minute:'2-digit' });
@@ -1401,6 +1564,10 @@ function renderItem(){
 
     <div class="rz-itab" ${itemTab === 'stav' ? '' : 'hidden'}>
       <div class="rz-item-grid">
+        ${(() => { const b = baselineOf(it.id); if(!b.lines.length) return '';
+          return `<div class="rz-item-wide rz-basebox"><b>📜 Výchozí plán (${esc(basePlanLabel())}): ${fmtMoney(b.sum)}</b>
+            <small>${b.lines.map(l => `${esc(l.name)}${l.qty != null ? ` (${String(l.qty).replace('.', ',')} ${esc(l.unit || '')} × ${fmtMoney(l.price)})` : ''} = ${fmtMoney(planLineTotal(l))}${l.inSum === false ? ' · mimo součet' : ''}`).join('<br>')}</small>
+            <small>Oficiálně ${fmtMoney(itemOfficialTotal(it))} · dnešní odhad ${fmtMoney(est)}${est != null ? ` (${est >= b.sum ? '+' : '−'}${fmtMoney(Math.abs((est || 0) - b.sum))} proti výchozímu plánu)` : ''}</small></div>`; })()}
         <label><span>Stav ceny</span>${stageSelectHTML(it, 'rz-dlg-in')}
           <small>💭 odhad = tip · 📨 nabídka = máme cenovou nabídku · ✍️ smlouva / objednáno = cena je závazná. Celé zaplacené položky se označí ✅ samy.</small></label>
         <label><span>Kdy se bude platit (zbytek)</span><input type="date" class="rz-dlg-in" data-id="${esc(it.id)}" data-field="planDate" value="${esc(it.planDate || '')}">
@@ -1574,13 +1741,14 @@ function render(){
   else if(view === 'grafy') renderCharts();
   else if(view === 'fakturace') renderInvoices();
   else if(view === 'penize') renderMoney();
+  else if(view === 'vychozi') renderPlans();
   else renderHistory();
   if(openItemId) renderItem();
 }
 function applyViewVisibility(){
   document.querySelectorAll('[data-view]').forEach(b => { const on = b.dataset.view === view; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
   $('viewTabulka').hidden = view !== 'tabulka'; $('viewSouhrn').hidden = view !== 'souhrn';
-  $('viewGrafy').hidden = view !== 'grafy'; $('viewHistorie').hidden = view !== 'historie'; $('viewFakturace').hidden = view !== 'fakturace'; $('viewPenize').hidden = view !== 'penize';
+  $('viewGrafy').hidden = view !== 'grafy'; $('viewHistorie').hidden = view !== 'historie'; $('viewFakturace').hidden = view !== 'fakturace'; $('viewPenize').hidden = view !== 'penize'; $('viewVychozi').hidden = view !== 'vychozi';
   $('tableFilters').hidden = view !== 'tabulka';
 }
 function setView(v){
@@ -1639,6 +1807,7 @@ backend = await createBudgetStore({
   onLimits: (obj) => { limits = obj; render(); },
   onLog: (list) => { logs = list; if(view === 'historie' || openItemId) render(); },
   onMoves: (list) => { moves = list.slice(); render(); },
+  onPlans: (list) => { plans = list.slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || (a.ts || 0) - (b.ts || 0)); render(); },
   onInvoices: (list) => { invoices = list.slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || (a.ts || 0) - (b.ts || 0)); render(); },
   onStatus: (kind, html) => {
     setStatus(kind, html);

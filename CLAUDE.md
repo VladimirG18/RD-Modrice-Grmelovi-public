@@ -108,6 +108,11 @@ Před pushem lokálně ověř (nejlépe v prohlížeči přes Playwright, viz §
   stránka řadí i lokální zálohu), přesun do kategorie, vypnout z rozpočtu, smazat. Smazání ukáže lištu „↶ Vrátit“ (obnoví
   stejné `id` přes `putItem` → vazby ze soupisů a převodů zase platí; řádek soupisu u smazané položky se bere jako nepřiřazený,
   `lineItem`). ☑ Hromadné úpravy: zaškrtávátka u řádků + lišta v plovoucí horní liště (přesun, vypnout/zapnout, duplikovat, smazat).
+  **Výchozí plán / verze plánu** (`?pohled=vychozi`, kolekce `rozpocet_plany` `{title,date,author,total,note,link,isBase,
+  lines:[{id,name,qty,unit,price,total,inSum,item,note}]}`) = nejstarší úroveň plánování (výchozí plán → oficiální → odhad →
+  fakturováno → zaplaceno). Výchozí = `isBase` (jinak nejstarší); dnes „Realizační rozpočet RD“ J. Dobšáka ze 4. 11. 2024.
+  Řádek plánu → položka rozpočtu (`item`, ✂ rozdělení řádku), `inSum:false` = v tabulce dokladu, ale mimo součet. `baselineOf`
+  dává výchozí částku položky: v tabulce pod Celkem „📜 výchozí“, v Souhrnu sloupec Výchozí plán, v Detailu (Stav a plán) rozpis.
   Limity mají i `reservePct` (rezerva v % z odhadu, počítá se do limitu i na Přehledu). Export: CSV položek, CSV plateb
   (UTF-8 s BOM, středník) a tisk / PDF (`#printArea` + `body.rz-printing`).
   **Cache:** `rozpocet.html` načítá `style.css` a `rozpocet-page.js` s `?v=…` (a ten `rozpocet.js?v=…`) – při každé
@@ -117,7 +122,7 @@ Před pushem lokálně ověř (nejlépe v prohlížeči přes Playwright, viz §
   **Financování a limity**: hypotéka + vlastní (volné) prostředky = celkový limit (zadání celkového limitu dopočte
   vlastní), sdíleně v `rozpocet_meta/limity` `{mortgage, own, by, ts}` (lokálně `rdmodrice-rozpocet-limits-v1`);
   měřák odhad vs. limit, rezerva / přes limit, kolik pokryje hypotéka a kolik jde z vlastních. Přepínač pohledů
-  (`?pohled=tabulka|souhrn|grafy|fakturace|penize|historie`, pamatuje si `rdmodrice-rozpocet-pohled`): Tabulka (+ hledání a filtr vše/bez ceny/
+  (`?pohled=tabulka|souhrn|grafy|vychozi|fakturace|penize|historie`, pamatuje si `rdmodrice-rozpocet-pohled`): Tabulka (+ hledání a filtr vše/bez ceny/
   nezaplacené/zaplacené), Souhrn kategorií, Grafy (kategorie zaplaceno/zbývá, jistota rozpočtu podle stavu, platby v čase
   celkem + z hypotéky, plán plateb po měsících, odhad vs. oficiální, top 10 položek, kde chybí cena) – vlastní HTML/SVG bez knihovny, tooltipy `data-tip`. Rezerva do limitu je i na Přehledu.
   Položku jde přepínačem u názvu **vypnout z rozpočtu** (`excluded:true`, helper `inBudget` v `rozpocet.js`) – zůstane
@@ -217,7 +222,7 @@ dopiš do `PAGES` v `assets/search.js`.
 - Config: `assets/firebase-config.js` (projekt `rd-modrice-e9477`). apiKey je
   **veřejný** (běžné pro web SDK; bezpečnost řeší pravidla Firestore, ne skrývání).
 - Kolekce Firestore: `poznamky`, `vizualizace`, `inspirace`, **`pozadavky`**, `rozpocet`,
-  `rozpocet_meta` (`kategorie`, `limity`), `rozpocet_log` (historie změn rozpočtu), `rozpocet_soupisy` (soupisy prací / faktury), `rozpocet_pohyby` (čerpání hypotéky a odchozí převody), `harmonogram_faze`, `harmonogram_kroky`, **`ukoly`** (+ `ukoly_meta/seed`), `denik`, `kontakty`
+  `rozpocet_meta` (`kategorie`, `limity`), `rozpocet_log` (historie změn rozpočtu), `rozpocet_soupisy` (soupisy prací / faktury), `rozpocet_pohyby` (čerpání hypotéky a odchozí převody), `rozpocet_plany` (výchozí plán a verze plánu), `harmonogram_faze`, `harmonogram_kroky`, **`ukoly`** (+ `ukoly_meta/seed`), `denik`, `kontakty`
   (+ `kontakty_meta/seed`), `vybery`, `vady` (+ `vady_foto`), **`fotky`** (+ `fotky_plne` s plnými fotkami
   a `fotky_meta/seed` jako značka, že se úvodní fotky ze složky v repu už založily).
   Pozor při čtení přes REST: pole `thumb`/`img`/`images` jsou obrázky – vybírej pole

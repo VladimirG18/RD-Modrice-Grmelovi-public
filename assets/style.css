@@ -1200,6 +1200,25 @@ a.uk-chip:hover{ border-color:var(--accent); color:var(--accent-ink); text-decor
 .rz-tbl tr.rz-row-sel td{ background:color-mix(in srgb, var(--accent) 8%, transparent); }
 @media (max-width:720px){ .rz-bulk-acts{ margin-left:0; } }
 
+/* ---------- Rozpočet: výchozí plán a verze plánu ---------- */
+.rz-levels{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 14px; font-size:.82rem; }
+.rz-levels span{ display:flex; flex-direction:column; padding:6px 11px; border:1px solid var(--border); border-radius:10px; background:var(--surface); font-weight:600; }
+.rz-levels span small{ font-weight:400; color:var(--muted); font-size:.72rem; }
+.rz-levels span.on{ border-color:var(--accent); background:var(--accent-soft); }
+.rz-levels i{ font-style:normal; color:var(--muted); }
+.rz-pl-tabs{ margin:0 0 12px; }
+.rz-pl-h{ margin:20px 0 8px; font-size:1rem; }
+.rz-pl-foot{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-top:16px; }
+.tablewrap .rz-pltbl{ min-width:1080px; }
+.rz-pltbl tr.is-out td{ background:repeating-linear-gradient(135deg, transparent 0 9px, color-mix(in srgb, var(--muted) 7%, transparent) 9px 10px); }
+.rz-pltbl tr.is-out td:nth-child(5) b{ color:var(--muted); font-weight:600; }
+.rz-pl-in{ text-align:center; }
+.rz-pl-cmp .sub{ display:block; font-size:.74rem; }
+.rz-basesub{ color:var(--muted); }
+.rz-basebox{ padding:10px 12px; border:1px dashed var(--border-strong); border-radius:10px; display:flex; flex-direction:column; gap:4px; font-size:.86rem; }
+.rz-basebox small{ color:var(--muted); font-size:.78rem; line-height:1.45; }
+.rz-sumtbl td.rz-basecol{ color:var(--muted); }
+
 /* ---------- Rozpočet – tabulka ---------- */
 .rz-cat{ margin:0 0 30px; }
 .rz-cat-head{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin:0 0 10px; }
