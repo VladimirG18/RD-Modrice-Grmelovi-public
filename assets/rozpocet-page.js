@@ -6,16 +6,16 @@
    Data: assets/rozpocet.js (Firestore realtime → fallback localStorage).
    ============================================================ */
 import { createBudgetStore, esc, fmtMoney, itemOfficialTotal, itemEstimateTotal, fetchPriceFromLink,
-  inBudget, STAGES, PAY_SRC, paymentsOf, paidOf, paidExtraOf, paymentsPatch } from './rozpocet.js?v=20261129a';
+  inBudget, STAGES, PAY_SRC, paymentsOf, paidOf, paidExtraOf, paymentsPatch } from './rozpocet.js?v=20261129b';
 import { AUTHORS, myName, setMyName, fold, fmtDate, todayISO } from './store.js';
 import { online, listDocs, localList } from './data.js';
 
 const $ = id => document.getElementById(id);
 const statusEl = $('status'), footEl = $('footnote'), statsEl = $('stats'), rootEl = $('root');
-const VIEWS = ['tabulka', 'souhrn', 'grafy', 'historie'];
+const VIEWS = ['tabulka', 'souhrn', 'grafy', 'fakturace', 'historie'];
 const VIEW_KEY = 'rdmodrice-rozpocet-pohled';
 
-let items = [], categories = [], limits = null, logs = [], choices = [], backend = null;
+let items = [], categories = [], limits = null, logs = [], choices = [], invoices = [], backend = null;
 let view = 'tabulka', filter = 'vse', query = '';
 let openItemId = null;
 
@@ -89,7 +89,7 @@ function lim(){
 /* ---------- historie změn ---------- */
 const FIELD_LBL = { name:'název', qty:'množství', unit:'jednotka', priceOff:'Kč/j. oficiální', priceUnoff:'Kč/j. odhad',
   category:'kategorie', excluded:'počítání do rozpočtu', paidAll:'zaplaceno celé (bez rozpisu)', paidAllSrc:'zdroj „zaplaceno celé"', stage:'stav ceny', planDate:'plánovaná platba', choice:'napojený výběr',
-  link:'odkaz', note:'poznámka', payments:'platby', item:'položka', limits:'limity' };
+  link:'odkaz', note:'poznámka', payments:'platby', item:'položka', limits:'limity', invoice:'fakturace' };
 function fmtVal(field, v){
   if(field === 'stage') return stageInfo(v).label;
   if(field === 'paidAll') return v ? 'ano' : 'ne';
@@ -272,6 +272,8 @@ function chosenVariant(c){ return c && c.chosen && Array.isArray(c.variants) ? c
 
 function rowChips(it){
   const out = [];
+  const inv = invoicedOf(it.id);
+  if(inv.sum) out.push(`<button type="button" class="rz-chip rz-chip-inv" data-open="${esc(it.id)}" data-tab="fakturace" title="Vyfakturováno podle soupisů prací – ${inv.lines.length} řádků">🧾 fakturováno ${fmtMoney(inv.sum)}</button>`);
   const c = choiceOf(it), v = chosenVariant(c);
   if(c) out.push(`<button type="button" class="rz-chip" data-open="${esc(it.id)}" title="Napojený výběr – otevřít detail">🧭 ${esc(c.title)}${v ? ': ' + esc(v.name) + (num(v.price) != null ? ' · ' + fmtMoney(v.price) : '') : ' · vybírá se'}</button>`);
   if(it.planDate && remainingOf(it) > 0){
@@ -433,25 +435,26 @@ function renderSummary(){
       <td class="num" data-label="Odhad"><b>${fmtMoney(r.est)}</b></td>
       <td class="num ${diff > 0 ? 'rz-over' : (diff < 0 ? 'rz-under' : '')}" data-label="Rozdíl">${diff ? (diff > 0 ? '+' : '') + fmtMoney(diff) : '–'}</td>
       <td class="num rz-paid" data-label="Zaplaceno">${r.paid ? fmtMoney(r.paid) + `<span class="sub rz-srcsub">${srcBreakdown(r.src)}</span>` : '–'}</td>
+      <td class="num" data-label="Fakturováno">${(() => { const s = r.list.reduce((a, it) => a + invoicedOf(it.id).sum, 0); return s ? fmtMoney(s) : '–'; })()}</td>
       <td class="num" data-label="Zbývá zaplatit">${fmtMoney(r.rest)}</td>
       <td class="rz-sharecell" data-label="Podíl na odhadu"><div class="rz-share"><i style="width:${(r.est / maxEst * 100).toFixed(1)}%"></i></div><span>${pctTxt(r.est, G.est)}</span></td>
       ${limCol ? `<td class="num" data-label="% limitu">${pctTxt(r.est, L.total)}</td>` : ''}
     </tr>`;
   }).join('');
   const resRow = G.reserve > 0 ? `<tr class="rz-sum-lim"><td colspan="3">Rezerva na nepředvídané (${fmtPct(L.reservePct)} % z odhadu)</td><td class="num"><b>${fmtMoney(G.reserve)}</b></td>
-      <td colspan="${limCol ? 5 : 4}">odhad s rezervou ${fmtMoney(G.need)}</td></tr>` : '';
+      <td colspan="${limCol ? 6 : 5}">odhad s rezervou ${fmtMoney(G.need)}</td></tr>` : '';
   $('viewSouhrn').innerHTML = `<div class="tablewrap"><table class="rz-sumtbl">
     <thead><tr><th>Kategorie</th><th class="num">Položek</th><th class="num">Oficiální</th><th class="num">Odhad</th><th class="num">Rozdíl</th>
-      <th class="num">Zaplaceno</th><th class="num">Zbývá zaplatit</th><th>Podíl na odhadu</th>${limCol ? '<th class="num">% limitu</th>' : ''}</tr></thead>
+      <th class="num">Zaplaceno</th><th class="num" title="Podle soupisů prací / faktur (pohled 🧾 Fakturace)">Fakturováno</th><th class="num">Zbývá zaplatit</th><th>Podíl na odhadu</th>${limCol ? '<th class="num">% limitu</th>' : ''}</tr></thead>
     <tbody>${tr}
     <tr class="sum"><td>Celkem</td><td class="num">${items.length - G.exN}</td><td class="num">${fmtMoney(G.off)}</td><td class="num">${fmtMoney(G.est)}</td>
       <td class="num ${G.est > G.off ? 'rz-over' : (G.est < G.off ? 'rz-under' : '')}">${G.est !== G.off ? (G.est > G.off ? '+' : '') + fmtMoney(G.est - G.off) : '–'}</td>
-      <td class="num rz-paid">${fmtMoney(G.paid)}${G.paid ? `<span class="sub rz-srcsub">${srcBreakdown({ hypo:G.hypo, vlastni:G.own, '':G.unk })}</span>` : ''}</td><td class="num">${fmtMoney(Math.max(0, G.est - G.paid))}</td><td>100 %</td>
+      <td class="num rz-paid">${fmtMoney(G.paid)}${G.paid ? `<span class="sub rz-srcsub">${srcBreakdown({ hypo:G.hypo, vlastni:G.own, '':G.unk })}</span>` : ''}</td><td class="num">${(() => { const t = invTotals(); return t.assigned ? fmtMoney(t.assigned) + (t.unassigned ? `<span class="sub">+ nepřiřazeno ${fmtMoney(t.unassigned)}</span>` : '') : '–'; })()}</td><td class="num">${fmtMoney(Math.max(0, G.est - G.paid))}</td><td>100 %</td>
       ${limCol ? `<td class="num">${pctTxt(G.est, L.total)}</td>` : ''}</tr>
     ${resRow}
     ${limCol ? `<tr class="rz-sum-lim"><td colspan="3">Celkový limit (hypotéka ${fmtMoney(L.mortgage || 0)} + vlastní ${fmtMoney(L.own || 0)})</td>
       <td class="num"><b>${fmtMoney(L.total)}</b></td><td class="num ${L.total - G.need < 0 ? 'rz-over' : 'rz-under'}">${L.total - G.need < 0 ? '−' : '+'}${fmtMoney(Math.abs(L.total - G.need))}</td>
-      <td colspan="4">${L.total - G.need < 0 ? '⚠️ přes limit' : 'volné do limitu'}${G.reserve > 0 ? ' (s rezervou)' : ''}</td></tr>` : ''}
+      <td colspan="5">${L.total - G.need < 0 ? '⚠️ přes limit' : 'volné do limitu'}${G.reserve > 0 ? ' (s rezervou)' : ''}</td></tr>` : ''}
     </tbody></table></div>
     <p class="note">Klikni na kategorii – otevře se v&nbsp;tabulce k&nbsp;úpravám.</p>`;
 }
@@ -627,6 +630,273 @@ function renderCharts(){
   ph.outerHTML = chartPayments(w);
 }
 
+/* ---------- fakturace: soupisy prací / faktury od zhotovitele ----------
+   Další úroveň evidence pod položkami rozpočtu: soupis (doklad) má řádky a každý řádek jde přiřadit
+   k položce rozpočtu (`line.item`). `suggest` + `why` = návrh přiřazení (přijme se jedním klikem). */
+const lineAmount = l => { const a = Number(l.amount); return isFinite(a) && l.amount !== null && l.amount !== '' ? a : 0; };
+const isHzs = l => /^h(zs|od)/i.test(String(l.unit || '').trim());
+function invoicedOf(itemId){
+  const out = { sum:0, lines:[] };
+  invoices.forEach(s => (s.lines || []).forEach(l => { if(l.item === itemId){ out.sum += lineAmount(l); out.lines.push({ inv:s, line:l }); } }));
+  return out;
+}
+function invTotals(){
+  let total = 0, assigned = 0, unassigned = 0, hzsH = 0, hzsKc = 0, docs = 0;
+  invoices.forEach(s => { docs += Number(s.total) || 0; (s.lines || []).forEach(l => {
+    const a = lineAmount(l); total += a; if(l.item) assigned += a; else unassigned += a;
+    if(isHzs(l)){ hzsH += Number(l.qty) || 0; hzsKc += a; } }); });
+  return { total, assigned, unassigned, hzsH, hzsKc, docs };
+}
+const invSel = new Map();          // id soupisu → Set vybraných řádků (pro hromadné přiřazení)
+const invOpen = new Set();         // které soupisy jsou rozbalené (pamatuje si prohlížeč)
+const INV_OPEN_KEY = 'rdmodrice-rozpocet-soupisy-otevrene';
+try { (JSON.parse(localStorage.getItem(INV_OPEN_KEY)) || []).forEach(x => invOpen.add(x)); } catch(e){}
+let invOnlyFree = false;
+const itemName = id => { const it = items.find(i => i.id === id); return it ? it.name : ''; };
+function itemOptionsHTML(selected, { empty = '— nepřiřazeno —' } = {}){
+  return `<option value="">${empty}</option>` + categories.map(c => {
+    const list = items.filter(i => i.category === c.id); if(!list.length) return '';
+    return `<optgroup label="${esc(c.icon + ' ' + c.name)}">${list.map(i => `<option value="${esc(i.id)}"${i.id === selected ? ' selected' : ''}>${esc(i.name)}${inBudget(i) ? '' : ' (mimo rozpočet)'}</option>`).join('')}</optgroup>`;
+  }).join('');
+}
+const numIn = v => (v == null || v === '') ? '' : String(v);
+
+function invLineRow(s, l){
+  const sel = invSel.get(s.id) || new Set();
+  const sug = !l.item && l.suggest && items.some(i => i.id === l.suggest);
+  const k = f => `data-k="inv|${esc(s.id)}|${esc(l.id)}|${f}"`;
+  const a = l.amount === null || l.amount === '' || l.amount === undefined ? null : Number(l.amount);
+  return `<tr class="${l.item ? 'is-set' : 'is-free'}${isHzs(l) ? ' is-hzs' : ''}">
+    <td class="rz-inv-chk"><input type="checkbox" data-invsel="${esc(s.id)}" data-line="${esc(l.id)}"${sel.has(l.id) ? ' checked' : ''} aria-label="Vybrat řádek"></td>
+    <td><input type="text" ${k('when')} data-inv="${esc(s.id)}" data-line="${esc(l.id)}" data-lf="when" value="${esc(l.when || '')}" placeholder="kdy"></td>
+    <td><input type="text" ${k('text')} data-inv="${esc(s.id)}" data-line="${esc(l.id)}" data-lf="text" value="${esc(l.text || '')}" placeholder="popis práce / materiálu" title="${esc(l.text || '')}">
+      ${l.note || l.why ? `<span class="rz-inv-why" title="${esc(l.why || '')}">${l.note ? esc(l.note) : ''}${l.note && l.why && !sug ? ' · ' : ''}${l.why && !sug ? 'ℹ️ ' + esc(l.why) : ''}</span>` : ''}</td>
+    <td><input type="text" ${k('unit')} data-inv="${esc(s.id)}" data-line="${esc(l.id)}" data-lf="unit" value="${esc(l.unit || '')}" placeholder="MJ" class="rz-inv-unit"></td>
+    <td class="num"><input type="number" step="any" ${k('qty')} data-inv="${esc(s.id)}" data-line="${esc(l.id)}" data-lf="qty" value="${numIn(l.qty)}" placeholder="–"></td>
+    <td class="num"><input type="number" step="any" ${k('price')} data-inv="${esc(s.id)}" data-line="${esc(l.id)}" data-lf="price" value="${numIn(l.price)}" placeholder="–"></td>
+    <td class="num"><input type="number" step="any" ${k('amount')} data-inv="${esc(s.id)}" data-line="${esc(l.id)}" data-lf="amount" value="${a == null ? '' : a}" placeholder="–" title="Částka (bez částky se řádek nepočítá)" class="rz-inv-amt"></td>
+    <td class="rz-inv-item">
+      <select ${k('item')} data-inv="${esc(s.id)}" data-line="${esc(l.id)}" data-lf="item" title="Ke které části stavby (položce rozpočtu) řádek patří">${itemOptionsHTML(l.item || '')}</select>
+      ${sug ? `<button type="button" class="rz-inv-sug" data-invsug="${esc(s.id)}" data-line="${esc(l.id)}" title="${esc(l.why || 'Návrh přiřazení')}">💡 ${esc(itemName(l.suggest))} <b>✓</b></button>` : ''}
+    </td>
+    <td class="rz-inv-act">
+      <button type="button" class="rz-icon-btn" data-invsplit="${esc(s.id)}" data-line="${esc(l.id)}" title="Rozdělit řádek (např. fakturu materiálu na víc částí stavby)">✂</button>
+      <button type="button" class="rz-icon-btn danger" data-invdelline="${esc(s.id)}" data-line="${esc(l.id)}" title="Smazat řádek" aria-label="Smazat řádek">🗑</button>
+    </td>
+  </tr>`;
+}
+
+function invCardHTML(s){
+  const lines = s.lines || [];
+  const sum = lines.reduce((a, l) => a + lineAmount(l), 0);
+  const asg = lines.filter(l => l.item).reduce((a, l) => a + lineAmount(l), 0);
+  const nFree = lines.filter(l => !l.item && lineAmount(l)).length;
+  const nSug = lines.filter(l => !l.item && l.suggest && items.some(i => i.id === l.suggest)).length;
+  const doc = Number(s.total) || 0, diff = doc ? sum - doc : 0;
+  const hz = lines.filter(isHzs), hzH = hz.reduce((a, l) => a + (Number(l.qty) || 0), 0), hzK = hz.reduce((a, l) => a + lineAmount(l), 0);
+  const open = invOpen.has(s.id);
+  const sel = invSel.get(s.id) || new Set();
+  const shown = invOnlyFree ? lines.filter(l => !l.item) : lines;
+  // součty po položkách rozpočtu
+  const byItem = new Map(); lines.forEach(l => { if(!l.item) return; byItem.set(l.item, (byItem.get(l.item) || 0) + lineAmount(l)); });
+  return `<section class="rz-inv${open ? ' open' : ''}" id="inv-${esc(s.id)}">
+    <header class="rz-inv-head" data-invtoggle="${esc(s.id)}">
+      <span class="rz-inv-caret" aria-hidden="true">${open ? '▾' : '▸'}</span>
+      <div class="rz-inv-title"><b>${esc(s.title || 'Soupis')}</b><small>${s.date ? fmtDate(s.date, { year:true }) : ''}${s.supplier ? ' · ' + esc(s.supplier) : ''} · ${lines.length} řádků</small></div>
+      <div class="rz-inv-sums">
+        <span>Celkem <b>${fmtMoney(sum)}</b></span>
+        <span class="${nFree ? 'rz-over' : 'rz-under'}">${nFree ? `nepřiřazeno ${fmtMoney(sum - asg)} (${nFree} ř.)` : '✅ vše přiřazeno'}</span>
+        ${doc && Math.abs(diff) >= 1 ? `<span class="rz-over" title="Součet řádků se liší od částky na dokladu">⚠️ proti dokladu ${diff > 0 ? '+' : '−'}${fmtMoney(Math.abs(diff))}</span>` : (doc ? '<span class="rz-under" title="Součet řádků sedí s dokladem">✓ sedí s dokladem</span>' : '')}
+      </div>
+    </header>
+    ${open ? `<div class="rz-inv-body">
+      <div class="rz-inv-meta">
+        <label>Název <input type="text" data-k="invh|${esc(s.id)}|title" data-invh="${esc(s.id)}" data-if="title" value="${esc(s.title || '')}"></label>
+        <label>Datum <input type="date" data-k="invh|${esc(s.id)}|date" data-invh="${esc(s.id)}" data-if="date" value="${esc(s.date || '')}"></label>
+        <label>Zhotovitel <input type="text" data-k="invh|${esc(s.id)}|supplier" data-invh="${esc(s.id)}" data-if="supplier" value="${esc(s.supplier || '')}"></label>
+        <label>Celkem dle dokladu (Kč) <input type="number" step="any" data-k="invh|${esc(s.id)}|total" data-invh="${esc(s.id)}" data-if="total" value="${numIn(s.total)}"></label>
+        <label class="rz-inv-wide">Odkaz na sken / fakturu <input type="url" data-k="invh|${esc(s.id)}|link" data-invh="${esc(s.id)}" data-if="link" value="${esc(s.link || '')}" placeholder="odkaz na fotku nebo PDF (Drive)…">${s.link ? ` <a href="${esc(s.link)}" target="_blank" rel="noopener">🔗</a>` : ''}</label>
+        <label class="rz-inv-wide">Poznámka <input type="text" data-k="invh|${esc(s.id)}|note" data-invh="${esc(s.id)}" data-if="note" value="${esc(s.note || '')}"></label>
+      </div>
+      ${hz.length ? `<p class="rz-inv-hzs">⏱ Práce v hodinové sazbě (HZS): <b>${String(hzH).replace('.', ',')} h</b> = <b>${fmtMoney(hzK)}</b> (${pctTxt(hzK, sum)} soupisu)${hzH ? ` · průměr ${fmtMoney(hzK / hzH)}/h` : ''}</p>` : ''}
+      <div class="rz-inv-bulk">
+        ${sel.size ? `<b>${sel.size} vybráno</b> → přiřadit k: <select data-invbulk="${esc(s.id)}">${itemOptionsHTML('', { empty:'— vyber položku —' })}</select>
+          <button type="button" class="btn" data-invbulkgo="${esc(s.id)}">Přiřadit</button> <button type="button" class="rz-linkbtn" data-invselnone="${esc(s.id)}">zrušit výběr</button>`
+        : `<span class="rz-muted">Zaškrtni víc řádků a přiřaď je najednou.</span>`}
+        ${nSug ? `<button type="button" class="btn" data-invsugall="${esc(s.id)}" title="Přijmout všechny návrhy přiřazení (💡) v tomto soupisu">💡 Přijmout návrhy (${nSug})</button>` : ''}
+      </div>
+      <div class="tablewrap"><table class="rz-invtbl">
+        <colgroup><col style="width:34px"><col style="width:134px"><col><col style="width:64px"><col style="width:84px"><col style="width:96px"><col style="width:112px"><col style="width:300px"><col style="width:64px"></colgroup>
+        <thead><tr><th><input type="checkbox" data-invselall="${esc(s.id)}" aria-label="Vybrat vše"${sel.size && sel.size === shown.length ? ' checked' : ''}></th><th>Kdy</th><th>Popis</th><th>MJ</th><th class="num">Množství</th><th class="num">Kč/MJ</th><th class="num">Částka</th><th>Část stavby (položka rozpočtu)</th><th></th></tr></thead>
+        <tbody>${shown.map(l => invLineRow(s, l)).join('') || `<tr><td colspan="9" class="rz-chart-empty">${invOnlyFree ? 'Všechny řádky jsou přiřazené. ✅' : 'Zatím žádné řádky.'}</td></tr>`}</tbody>
+        <tfoot><tr class="rz-inv-add"><td></td><td colspan="8"><input type="text" data-invadd="${esc(s.id)}" placeholder="+ Přidat řádek (popis, Enter)…" data-k="invadd|${esc(s.id)}" data-keepval="1"></td></tr>
+          <tr class="sum"><td></td><td colspan="5">Součet řádků${doc ? ` · doklad ${fmtMoney(doc)}` : ''}</td><td class="num">${fmtMoney(sum)}</td><td colspan="2">přiřazeno ${fmtMoney(asg)} · nepřiřazeno ${fmtMoney(sum - asg)}</td></tr></tfoot>
+      </table></div>
+      ${byItem.size ? `<div class="rz-inv-byitem"><b>Rozpad podle částí stavby:</b> ${[...byItem].sort((a, b) => b[1] - a[1]).map(([id, v]) => `<button type="button" class="chip" data-open="${esc(id)}" data-tab="fakturace">${esc(itemName(id) || '?')} · ${fmtMoney(v)}</button>`).join(' ')}</div>` : ''}
+      <div class="rz-inv-foot"><button type="button" class="rz-icon-btn danger" data-invdel="${esc(s.id)}">🗑 Smazat celý soupis</button></div>
+    </div>` : ''}
+  </section>`;
+}
+
+function renderInvoices(){
+  const host = $('viewFakturace');
+  const t = invTotals();
+  keepFocus(host, () => {
+    host.innerHTML = `
+    <div class="rz-inv-top">
+      <div class="stats rz-inv-stats">
+        <div class="stat"><b>${fmtMoney(t.total)}</b><span>Vyfakturováno celkem (${invoices.length} ${invoices.length === 1 ? 'soupis' : (invoices.length > 1 && invoices.length < 5 ? 'soupisy' : 'soupisů')})</span></div>
+        <div class="stat"><b class="rz-under">${fmtMoney(t.assigned)}</b><span>Přiřazeno k položkám rozpočtu</span></div>
+        <div class="stat"><b class="${t.unassigned ? 'rz-over' : ''}">${fmtMoney(t.unassigned)}</b><span>Nepřiřazeno</span></div>
+        <div class="stat"><b>${String(Math.round(t.hzsH * 10) / 10).replace('.', ',')} h</b><span>Práce v HZS · ${fmtMoney(t.hzsKc)}</span></div>
+      </div>
+      <details class="helpbox"><summary>💡 K čemu je Fakturace</summary><p>Sem patří soupisy prací a faktury od zhotovitele (stavitele) – řádek po řádku, jak jsou na dokladu.
+        Každý řádek přiřadíš ke konkrétní <b>položce rozpočtu</b> (části stavby) a u položky pak uvidíš, kolik na ni bylo opravdu vyfakturováno
+        (štítek 🧾 v tabulce, záložka Fakturace v Detailu, sloupec ve Souhrnu). Víc řádků přiřadíš najednou zaškrtnutím. Souhrnnou fakturu materiálu
+        (např. Stavmat) můžeš tlačítkem ✂ rozdělit na víc částí. 💡 u řádku je návrh přiřazení – přijmeš ho klikem na ✓.
+        Fakturace je evidence <b>toho, co zhotovitel účtoval</b>; samotné úhrady dál zapisuj u položek jako platby.</p></details>
+    </div>
+    <div class="rz-inv-tools">
+      <form class="rz-inv-new" id="invNew">
+        <b>+ Nový soupis / faktura</b>
+        <input type="text" name="title" placeholder="název (např. Soupis prací 3)" required>
+        <input type="date" name="date" value="${todayISO()}">
+        <input type="text" name="supplier" placeholder="zhotovitel" value="${esc((invoices[invoices.length - 1] || {}).supplier || '')}">
+        <input type="number" step="any" name="total" placeholder="celkem dle dokladu Kč">
+        <button class="btn primary" type="submit">Založit</button>
+      </form>
+      <label class="rz-inv-onlyfree"><input type="checkbox" id="invOnlyFree"${invOnlyFree ? ' checked' : ''}> jen nepřiřazené řádky</label>
+    </div>
+    ${invoices.length ? invoices.slice().reverse().map(invCardHTML).join('') : '<p class="rz-chart-empty">Zatím žádný soupis. Založ první formulářem výše.</p>'}`;
+  });
+}
+
+const newLineId = () => 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+async function saveLines(s, lines, logEntries){
+  try { await backend.updateInvoice(s.id, { lines }); }
+  catch(err){ console.error(err); alert('Uložení soupisu se nepodařilo.'); return; }
+  (logEntries || []).forEach(e => log(e));
+}
+const lineDesc = (s, l) => `„${l.text || 'řádek'}“${lineAmount(l) ? ' (' + fmtMoney(lineAmount(l)) + ')' : ''} ze soupisu „${s.title || ''}“`;
+function assignLog(s, l, from, to){
+  const out = [];
+  if(from) out.push({ item:from, name:itemName(from), field:'invoice', to:'odebrán řádek ' + lineDesc(s, l) });
+  if(to) out.push({ item:to, name:itemName(to), field:'invoice', to:'přiřazen řádek ' + lineDesc(s, l) });
+  return out;
+}
+async function assignLines(s, ids, itemId){
+  const logsOut = [];
+  const lines = (s.lines || []).map(l => {
+    if(!ids.has(l.id) || (l.item || '') === (itemId || '')) return l;
+    logsOut.push(...assignLog(s, l, l.item, itemId));
+    return { ...l, item: itemId || '' };
+  });
+  await saveLines(s, lines, logsOut);
+}
+
+const invHost = $('viewFakturace');
+invHost.addEventListener('submit', async e => {
+  if(e.target.id !== 'invNew') return;
+  e.preventDefault();
+  const f = e.target;
+  const o = { title: f.title.value.trim(), date: f.date.value || todayISO(), supplier: f.supplier.value.trim(), total: f.total.value === '' ? null : Number(f.total.value),
+    note:'', link:'', lines:[], ts: Date.now(), by: myName() || '' };
+  if(!o.title) return;
+  try {
+    const ref = await backend.addInvoice(o);
+    const id = (ref && ref.id) || o.id; if(id){ invOpen.add(id); try { localStorage.setItem(INV_OPEN_KEY, JSON.stringify([...invOpen])); } catch(err){} }
+    log({ item:'', name:o.title, field:'invoice', to:'založen soupis' + (o.total ? ' (' + fmtMoney(o.total) + ')' : '') });
+    render();
+  } catch(err){ console.error(err); alert('Založení soupisu se nepodařilo.'); }
+});
+invHost.addEventListener('click', async e => {
+  const tg = e.target.closest('[data-invtoggle]');
+  if(tg && !e.target.closest('input, select, button, a')){
+    const id = tg.dataset.invtoggle; if(invOpen.has(id)) invOpen.delete(id); else invOpen.add(id);
+    try { localStorage.setItem(INV_OPEN_KEY, JSON.stringify([...invOpen])); } catch(err){}
+    render(); return;
+  }
+  const S = id => invoices.find(x => x.id === id);
+  let b;
+  if((b = e.target.closest('[data-invsug]'))){
+    const s = S(b.dataset.invsug), l = s && (s.lines || []).find(x => x.id === b.dataset.line); if(!l) return;
+    await assignLines(s, new Set([l.id]), l.suggest); return;
+  }
+  if((b = e.target.closest('[data-invsugall]'))){
+    const s = S(b.dataset.invsugall); if(!s) return;
+    const logsOut = [];
+    const lines = (s.lines || []).map(l => { if(l.item || !l.suggest || !items.some(i => i.id === l.suggest)) return l; logsOut.push(...assignLog(s, l, '', l.suggest)); return { ...l, item:l.suggest }; });
+    await saveLines(s, lines, logsOut); return;
+  }
+  if((b = e.target.closest('[data-invbulkgo]'))){
+    const s = S(b.dataset.invbulkgo); const sel = invSel.get(s.id); const to = invHost.querySelector(`[data-invbulk="${CSS.escape(s.id)}"]`).value;
+    if(!sel || !sel.size) return; if(!to && !confirm('Zrušit přiřazení vybraných řádků?')) return;
+    await assignLines(s, sel, to); invSel.delete(s.id); render(); return;
+  }
+  if((b = e.target.closest('[data-invselnone]'))){ invSel.delete(b.dataset.invselnone); render(); return; }
+  if((b = e.target.closest('[data-invsplit]'))){
+    const s = S(b.dataset.invsplit); const lines = (s.lines || []).slice(); const i = lines.findIndex(x => x.id === b.dataset.line); if(i < 0) return;
+    const l = lines[i], a = lineAmount(l);
+    const v = prompt(`Kolik Kč z řádku „${l.text}“ (${fmtMoney(a)}) oddělit do nového řádku? Původní řádek se o tuto částku sníží.`, a ? String(Math.round(a / 2)) : '');
+    if(v == null) return; const part = Number(String(v).replace(/\s/g, '').replace(',', '.')); if(!isFinite(part) || part <= 0) return;
+    lines[i] = { ...l, amount: Math.round((a - part) * 100) / 100, qty: l.qty, price: null };
+    lines.splice(i + 1, 0, { ...l, id:newLineId(), amount: part, price: null, item:'', suggest: l.item || l.suggest || '', note: (l.note ? l.note + ' · ' : '') + 'část rozděleného řádku' });
+    await saveLines(s, lines); return;
+  }
+  if((b = e.target.closest('[data-invdelline]'))){
+    const s = S(b.dataset.invdelline); const l = (s.lines || []).find(x => x.id === b.dataset.line); if(!l) return;
+    if(!confirm('Smazat řádek „' + (l.text || '') + '“?')) return;
+    await saveLines(s, s.lines.filter(x => x.id !== l.id), l.item ? assignLog(s, l, l.item, '') : []); return;
+  }
+  if((b = e.target.closest('[data-invdel]'))){
+    const s = S(b.dataset.invdel); if(!s) return;
+    if(!confirm(`Smazat celý soupis „${s.title}“ (${(s.lines || []).length} řádků)? Přiřazení k položkám se tím zruší.`)) return;
+    try { await backend.removeInvoice(s.id); log({ item:'', name:s.title, field:'invoice', to:'smazán soupis' }); } catch(err){ console.error(err); alert('Smazání se nepodařilo.'); }
+  }
+});
+invHost.addEventListener('change', async e => {
+  const el = e.target;
+  if(el.id === 'invOnlyFree'){ invOnlyFree = el.checked; render(); return; }
+  if(el.dataset.invsel){
+    const set = invSel.get(el.dataset.invsel) || new Set(); if(el.checked) set.add(el.dataset.line); else set.delete(el.dataset.line);
+    invSel.set(el.dataset.invsel, set); render(); return;
+  }
+  if(el.dataset.invselall){
+    const s = invoices.find(x => x.id === el.dataset.invselall); const shown = invOnlyFree ? (s.lines || []).filter(l => !l.item) : (s.lines || []);
+    invSel.set(s.id, el.checked ? new Set(shown.map(l => l.id)) : new Set()); render(); return;
+  }
+  if(el.dataset.invbulk) return;
+  if(el.dataset.invh){
+    const s = invoices.find(x => x.id === el.dataset.invh); if(!s) return;
+    const f = el.dataset.if; let v = el.value.trim();
+    if(f === 'total') v = v === '' ? null : Number(v);
+    try { await backend.updateInvoice(s.id, { [f]: v }); } catch(err){ console.error(err); alert('Uložení se nepodařilo.'); }
+    return;
+  }
+  if(el.dataset.inv && el.dataset.line){
+    const s = invoices.find(x => x.id === el.dataset.inv); if(!s) return;
+    const f = el.dataset.lf;
+    const lines = (s.lines || []).map(l => ({ ...l }));
+    const l = lines.find(x => x.id === el.dataset.line); if(!l) return;
+    const before = l.item || '';
+    if(f === 'qty' || f === 'price' || f === 'amount'){
+      const v = el.value === '' ? null : Number(el.value); l[f] = v != null && isFinite(v) ? v : null;
+      if(f !== 'amount' && l.qty != null && l.price != null) l.amount = Math.round(l.qty * l.price * 100) / 100;
+    } else l[f] = el.value.trim();
+    await saveLines(s, lines, f === 'item' ? assignLog(s, l, before, l.item) : []);
+  }
+});
+invHost.addEventListener('keydown', async e => {
+  const el = e.target;
+  if(e.key === 'Enter' && el.dataset.invadd){
+    e.preventDefault();
+    const text = el.value.trim(); if(!text) return;
+    const s = invoices.find(x => x.id === el.dataset.invadd); if(!s) return;
+    el.value = '';
+    await saveLines(s, [...(s.lines || []), { id:newLineId(), when:'', text, unit:'', qty:null, price:null, amount:null, item:'', suggest:'', why:'', note:'' }]);
+  } else if(e.key === 'Enter' && el.matches('input[data-inv], input[data-invh]')) el.blur();
+});
+
 /* ---------- pohled: historie změn ---------- */
 function logLine(l, withName){
   const fl = FIELD_LBL[l.field] || l.field || '';
@@ -635,6 +905,7 @@ function logLine(l, withName){
   let what;
   if(l.field === 'item') what = esc(l.to);
   else if(l.field === 'payments') what = 'platby: ' + esc(l.to);
+  else if(l.field === 'invoice') what = '🧾 ' + esc(l.to);
   else if(l.field === 'limits') what = `${esc(l.from)} → <b>${esc(l.to)}</b>`;
   else what = `${esc(fl)}: <s>${esc(l.from)}</s> → <b>${esc(l.to)}</b>`;
   const time = new Date(l.ts).toLocaleTimeString('cs-CZ', { hour:'2-digit', minute:'2-digit' });
@@ -697,7 +968,8 @@ function renderItem(){
       <td><input type="url" data-k="pay|${esc(p.id)}|link" data-pay="${esc(p.id)}" data-pf="link" value="${esc(p.link || '')}" placeholder="odkaz na fakturu">${p.link ? ` <a href="${esc(p.link)}" target="_blank" rel="noopener" title="Otevřít">🔗</a>` : ''}</td>
       <td><button type="button" class="rz-icon-btn danger" data-paydel="${esc(p.id)}" title="Smazat platbu" aria-label="Smazat platbu">🗑</button></td>
     </tr>`).join('');
-  const tabs = [['platby', `💳 Platby${pays.length ? ' (' + pays.length + ')' : ''}`], ['stav', '📌 Stav a plán'], ['vyber', '🧭 Výběr'], ['historie', `🕘 Historie${itemLogs.length ? ' (' + itemLogs.length + ')' : ''}`]];
+  const inv = invoicedOf(it.id);
+  const tabs = [['platby', `💳 Platby${pays.length ? ' (' + pays.length + ')' : ''}`], ['stav', '📌 Stav a plán'], ['fakturace', `🧾 Fakturace${inv.lines.length ? ' (' + inv.lines.length + ')' : ''}`], ['vyber', '🧭 Výběr'], ['historie', `🕘 Historie${itemLogs.length ? ' (' + itemLogs.length + ')' : ''}`]];
   keepFocus(itemBody, () => {
     itemBody.innerHTML = `
     <h2 id="itemTitle">${esc(it.name)}</h2>
@@ -737,6 +1009,17 @@ function renderItem(){
         <label class="rz-item-wide"><span>Počítá se do rozpočtu</span>
           <span class="rz-item-check"><input type="checkbox" data-id="${esc(it.id)}" data-field="excluded"${inBudget(it) ? ' checked' : ''}> ${inBudget(it) ? 'ano – je v součtech a limitu' : 'ne – jen pro přehled (varianta, nápad, mimo stavbu)'}</span></label>
       </div>
+    </div>
+
+    <div class="rz-itab" ${itemTab === 'fakturace' ? '' : 'hidden'}>
+      ${inv.lines.length ? `<p class="rz-item-help">Řádky ze soupisů prací / faktur přiřazené k této položce. Vyfakturováno celkem <b>${fmtMoney(inv.sum)}</b>${
+        est ? ` z odhadu ${fmtMoney(est)} (${pctTxt(inv.sum, est)})` : ''}. Přiřazení měníš v pohledu <button type="button" class="rz-linkbtn" data-goto-view="fakturace">🧾 Fakturace</button>.</p>
+        <div class="tablewrap"><table class="rz-invlist"><thead><tr><th>Soupis</th><th>Kdy</th><th>Popis</th><th class="num">Množství</th><th class="num">Částka</th></tr></thead><tbody>
+        ${inv.lines.map(({ inv: s, line: l }) => `<tr><td>${esc(s.title || 'soupis')}</td><td>${esc(l.when || '')}</td><td>${esc(l.text || '')}${l.note ? `<span class="sub">${esc(l.note)}</span>` : ''}</td>
+          <td class="num">${l.qty != null ? esc(String(l.qty).replace('.', ',')) + ' ' + esc(l.unit || '') : ''}</td><td class="num">${fmtMoney(lineAmount(l))}</td></tr>`).join('')}
+        </tbody></table></div>`
+      : `<p class="rz-chart-empty">K této položce zatím není přiřazený žádný řádek soupisu prací. Soupisy a faktury od zhotovitele evidujete v pohledu
+        <button type="button" class="rz-linkbtn" data-goto-view="fakturace">🧾 Fakturace</button> – tam jde každý řádek přiřadit k položce rozpočtu.</p>`}
     </div>
 
     <div class="rz-itab" ${itemTab === 'vyber' ? '' : 'hidden'}>
@@ -890,13 +1173,14 @@ function render(){
   if(view === 'tabulka') renderTable();
   else if(view === 'souhrn') renderSummary();
   else if(view === 'grafy') renderCharts();
+  else if(view === 'fakturace') renderInvoices();
   else renderHistory();
   if(openItemId) renderItem();
 }
 function applyViewVisibility(){
   document.querySelectorAll('[data-view]').forEach(b => { const on = b.dataset.view === view; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
   $('viewTabulka').hidden = view !== 'tabulka'; $('viewSouhrn').hidden = view !== 'souhrn';
-  $('viewGrafy').hidden = view !== 'grafy'; $('viewHistorie').hidden = view !== 'historie';
+  $('viewGrafy').hidden = view !== 'grafy'; $('viewHistorie').hidden = view !== 'historie'; $('viewFakturace').hidden = view !== 'fakturace';
   $('tableFilters').hidden = view !== 'tabulka';
 }
 function setView(v){
@@ -920,6 +1204,8 @@ $('q').addEventListener('input', () => { query = fold($('q').value.trim()); rend
 
 // odkazy „otevřít kategorii / ukázat položky / detail položky" ze souhrnu, grafů, měřáku a tabulky
 document.addEventListener('click', e => {
+  const gv = e.target.closest('[data-goto-view]');
+  if(gv){ closeItem(); setView(gv.dataset.gotoView); window.scrollTo({ top: $('viewFakturace').offsetTop - 140, behavior:'smooth' }); return; }
   const o = e.target.closest('[data-open]');
   if(o && !itemBody.contains(o)){ e.preventDefault(); openItem(o.dataset.open, o.dataset.tab || null); return; }
   const g = e.target.closest('[data-goto-cat], [data-goto-filter]');
@@ -952,6 +1238,7 @@ backend = await createBudgetStore({
   onCategories: (list) => { categories = list; render(); },
   onLimits: (obj) => { limits = obj; render(); },
   onLog: (list) => { logs = list; if(view === 'historie' || openItemId) render(); },
+  onInvoices: (list) => { invoices = list.slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || (a.ts || 0) - (b.ts || 0)); render(); },
   onStatus: (kind, html) => {
     setStatus(kind, html);
     footEl.textContent = kind === 'ok'
