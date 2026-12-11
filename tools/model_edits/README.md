@@ -44,3 +44,22 @@ pip install bpy
 python blend_to_web_glb.py RD_Modrice_model.blend ../../RDModrice.glb
 ```
 Sestava modelu už nevychází z `add_gable_window.py` + `furnish_interior.py`, ale z .blend.
+
+## `tech_room_202.py`
+Srovná techniku v **technické místnosti 202** (podkroví) – navazuje na hotový
+`RDModrice.glb` (z `blend_to_web_glb.py`), skript je idempotentní (smaže všechny
+`int_2NP_furn_*202*` a vytvoří je znovu):
+
+* **východní stěna od dveří:** sloupec pračka + sušička, **vnitřní jednotka TČ**
+  Daikin Altherma 4 H F s integrovaným zásobníkem 180 l (595 × 625 × 1650 mm dle
+  katalogu Daikin; samostatný zásobník TV se proto zrušil) s přípoji do stropu a
+  **FV baterie** (věž 3 modulů + řídicí modul, ~670 × 150 × 1000 mm – odhad),
+* **jižní stěna vlevo od dveří:** nástěnná **rekuperační jednotka**
+  (~720 × 570 × 850 mm – odhad) se 4 potrubími Ø160 do stropu a odvodem kondenzátu,
+* střed místnosti a místo pod střešním oknem zůstávají volné.
+
+```bash
+python tech_room_202.py            # upraví ../../RDModrice.glb na místě
+```
+Blender při importu přejmenuje duplicitní názvy materiálů na `.001` – skript je po
+exportu v JSONu GLB vrátí (`fix_material_names`), ať je konfigurátor barev najde.
