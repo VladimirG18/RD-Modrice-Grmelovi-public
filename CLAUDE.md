@@ -280,6 +280,9 @@ Zásady (osvědčené, nešlapat vedle):
     dle uložených vizualizací (kuchyň, ostrůvek, spotřebiče, sedačka, stoly, TV,
     police, lamely, dubová podlaha). Nábytek má prefix `int_1NP_furn_` a vlastní
     materiály (konfigurátor je nebarví). Skript je idempotentní.
+  - `tech_room_202.py` – technická místnost 202 (podkroví): pračka+sušička, vnitřní jednotka TČ
+    s integrovaným zásobníkem, FV baterie u východní stěny, nástěnná rekuperace vedle dveří.
+    Spouští se nad hotovým `RDModrice.glb` (idempotentní, in-place).
 - **Celá sestava modelu = dva kroky** (druhý navazuje na výstup prvního):
   `add_gable_window.py <orig.glb> RDModrice.glb` → `furnish_interior.py` (in‑place).
 
