@@ -148,17 +148,29 @@ Před pushem lokálně ověř (nejlépe v prohlížeči přes Playwright, viz §
   status (vybirame/rozhodnuto/objednano), variants:[{id,name,price,link,note}], chosen, decidedBy, decidedAt`.
   „Vybrat" u varianty = rozhodnuto (znovu = zrušit), nejlevnější varianta se označí, typické výběry
   (`SUGG`) jako rychlá volba. Souhrn na úvodní stránce.
-- `poptavky.html` – **Poptávky** (kolekce `poptavky`, číselníky a výchozí seznam v `assets/poptavky.js`): soupis všeho,
-  co je potřeba poptat a vybrat. Poptávka: `title, group, zones:[id části domu], status (pripravit → poptano → nabidky → vybrano →
-  objednano → hotovo | neresime), who ('Vladimír'|'Lucka'|'oba'|'Jirka' nebo volně napsané jméno), due (poptat do), phase, lead
-  (dodací lhůta v týdnech), budgetItem (id položky rozpočtu), spec (zadání), link, offers:[{id,supplier,name,price (s DPH),date,valid,
-  state:'ceka'|'prisla'|'zamitnuta'|'nahrazena',link,note}], chosen, decidedBy, decidedAt, notes:[{id,text,by,ts}], createdBy`.
-  Bez ručního `due` se termín navrhne z harmonogramu (`phaseDeadline`: objednat = začátek fáze − lhůta, poptat = o 3 týdny dřív).
-  **Silueta domu** = inline SVG (pohled ze zahrady + řez), generuje ho `tools/house_svg.py` (přepíše blok `<!--HOUSE-SVG-->` v
-  poptavky.html); díly jsou `<g class="hz" data-z="<zóna>">`, zóny = `ZONES` v poptavky.js. Najetí na řádek zvýrazní zóny, klik na díl
-  filtruje, „Barvy podle stavu“ obarví díly nejméně hotovým stavem. Propojení: „↧ Převzít do rozpočtu“ (nastaví `priceUnoff` + záznam
-  do `rozpocet_log`), „＋ Úkol“ (úkol skupiny „Poptávky“ s polem `popt` = id poptávky), 📇 dodavatel ↔ Kontakty (párování podle firmy),
-  dlaždice na Přehledu, sekce v detailu fáze na Postupu stavby, vyhledávání. Výchozí nabídky převzaté z Notionu (Cenové nabídky).
+- `poptavky.html` – **Poptávky** – soupis všeho, co je potřeba poptat a vybrat. **Hlavní zdroj pravdy je Notion**
+  (databáze „Poptávky“ pod stránkou RD Modřice, id `4368236270d18175a33cd981a9115ae8`, vazby na Cenové nabídky
+  (`Nabídky` ↔ `Poptávka`) a Harmonogram / fáze). Web drží kopii v kolekci `poptavky`; obousměrně je spojuje
+  **`tools/notion_sync.py`** (GitHub Action `.github/workflows/notion-sync.yml` každých 10 min + ruční „Run workflow“,
+  tajný klíč `NOTION_TOKEN` v GitHub Secrets; bez klíče se tiše přeskočí). Testy: `python3 tools/test_notion_sync.py`
+  (simulovaný Notion + Firestore). Princip: dokument má `nsync` = stav polí při minulé synchronizaci zvlášť pro web
+  a pro Notion; pole změněné jen na jedné straně se přenese, při změně na obou vyhrává Notion. Smazání na webu =
+  `deleted:true` (skript archivuje stránku v Notionu a dokument smaže), archiv v Notionu = zmizí z webu. Nabídky
+  ↔ řádky Cenových nabídek (`nid`; Stav „přijata“ ↔ `chosen`; dodavatel ↔ databáze Dodavatelé, nový se založí),
+  poznámky ↔ komentáře stránky (`cid`; komentáře z webu mají tvar „Jméno: text“). Stav běhu zapisuje do
+  `poptavky_meta/sync` (web ho ukazuje nad seznamem), `poptavky_meta/seed` brání založení výchozího seznamu na webu.
+  Pole dokumentu: `title, group, zones, zonesExtra (části domu, které silueta nezná), zonesAuto (odhad), pin {x,y}
+  (špendlík v souřadnicích SVG), status, who, due, phase (fáze webu), lead, budgetItem (jen web), spec, link, offers
+  [{id,nid,supplier,name,price,date,valid,state,link,note}], chosen, notes [{id,cid,text,by,ts}], notionId, notionUrl, nsync`.
+  **Číselníky** (stavy, skupiny, kdo řeší, části domu + klíčová slova `hints`, mapování fází `phaseMap`) jsou
+  v `assets/poptavky-zony.json` – čte je web (`assets/poptavky.js`) i synchronizace; názvy částí domu = hodnoty
+  „Část domu“ v Notionu (přidáš-li část, doplň ji i jako volbu v Notionu a do siluety). **Nové věci a silueta:**
+  bez vyplněné části domu se ta odhadne z názvu (`inferZones` / `infer_zones`, štítek „🤖 odhad“, zapíše se i do
+  Notionu); co se nedá odhadnout nebo má neznámou část, je v přihrádce „❓ Mimo siluetu“ a umístí se klikem –
+  na díl domu (přidá zónu) nebo na prázdné místo (špendlík `pin`, v Notionu „Pozice v siluetě“ = „x,y“).
+  **Silueta** = inline SVG (pohled ze zahrady + řez) z `tools/house_svg.py` (přepíše blok `<!--HOUSE-SVG-->`);
+  díly `<g class="hz" data-z="<zóna>">`. Propojení na webu: „↧ Převzít do rozpočtu“ (`priceUnoff` + `rozpocet_log`),
+  „＋ Úkol“ (úkol skupiny „Poptávky“ s `popt`), 📇 Kontakty, dlaždice na Přehledu, sekce v detailu fáze, vyhledávání.
 - `vady.html` – **Vady a nedodělky** (kolekce `vady`, plné fotky v `vady_foto` – v dokumentu vady je jen
   náhled `photos:[{t: data URL ~480 px, f: id v vady_foto}]`, plná fotka se stáhne až v lightboxu).
   Vada: `title, desc, place, contractor (text – páruje se s Kontakty podle firmy/jména), severity

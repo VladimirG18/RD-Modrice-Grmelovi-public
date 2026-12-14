@@ -1,0 +1,633 @@
+{
+ "states": [
+  {
+   "id": "pripravit",
+   "name": "K poptání",
+   "icon": "📝",
+   "notion": "k poptání"
+  },
+  {
+   "id": "poptano",
+   "name": "Poptáno",
+   "icon": "📨",
+   "notion": "poptáno"
+  },
+  {
+   "id": "nabidky",
+   "name": "Nabídky k porovnání",
+   "icon": "⚖️",
+   "notion": "nabídky k porovnání"
+  },
+  {
+   "id": "vybrano",
+   "name": "Vybráno",
+   "icon": "✅",
+   "notion": "vybráno"
+  },
+  {
+   "id": "objednano",
+   "name": "Objednáno",
+   "icon": "📦",
+   "notion": "objednáno"
+  },
+  {
+   "id": "hotovo",
+   "name": "Hotovo",
+   "icon": "🏁",
+   "notion": "hotovo"
+  },
+  {
+   "id": "neresime",
+   "name": "Neřešíme",
+   "icon": "⏸️",
+   "notion": "neřešíme"
+  }
+ ],
+ "groups": [
+  {
+   "id": "hruba",
+   "name": "Hrubá stavba",
+   "icon": "🧱"
+  },
+  {
+   "id": "strecha",
+   "name": "Střecha",
+   "icon": "🏠"
+  },
+  {
+   "id": "obalka",
+   "name": "Okna/dveře/fasáda",
+   "icon": "🪟"
+  },
+  {
+   "id": "tzb",
+   "name": "Technika (TZB)",
+   "icon": "⚡"
+  },
+  {
+   "id": "interier",
+   "name": "Interiér",
+   "icon": "🛋️"
+  },
+  {
+   "id": "venek",
+   "name": "Venek a sítě",
+   "icon": "🌳"
+  },
+  {
+   "id": "ostatni",
+   "name": "Služby a ostatní",
+   "icon": "🧾"
+  }
+ ],
+ "who": [
+  {
+   "id": "Vladimír",
+   "name": "Vladimír",
+   "icon": "🧔"
+  },
+  {
+   "id": "Lucka",
+   "name": "Lucka",
+   "icon": "👩"
+  },
+  {
+   "id": "oba",
+   "name": "Vladimír + Lucka",
+   "icon": "👫"
+  },
+  {
+   "id": "Jirka",
+   "name": "Jirka (tchán)",
+   "icon": "👷"
+  }
+ ],
+ "zones": [
+  {
+   "id": "zaklady",
+   "name": "Základy",
+   "icon": "⬛",
+   "hints": [
+    "zaklad",
+    "deska",
+    "patky"
+   ]
+  },
+  {
+   "id": "zdivo",
+   "name": "Zdivo a příčky",
+   "icon": "🧱",
+   "hints": [
+    "zdiv",
+    "cihl",
+    "pricka",
+    "pricky",
+    "porobeton",
+    "preklad",
+    "ytong",
+    "heluz"
+   ]
+  },
+  {
+   "id": "strop",
+   "name": "Strop",
+   "icon": "▬",
+   "hints": [
+    "strop",
+    "vyztuz",
+    "bedneni",
+    "betonaz"
+   ]
+  },
+  {
+   "id": "schody",
+   "name": "Schodiště",
+   "icon": "🪜",
+   "hints": [
+    "schod"
+   ]
+  },
+  {
+   "id": "krov",
+   "name": "Krov",
+   "icon": "🪵",
+   "hints": [
+    "krov",
+    "tesar",
+    "reziv",
+    "krokv",
+    "vaznic"
+   ]
+  },
+  {
+   "id": "strecha",
+   "name": "Střešní krytina",
+   "icon": "🏠",
+   "hints": [
+    "krytin",
+    "bramac",
+    "pokryv",
+    "tasky",
+    "strech"
+   ]
+  },
+  {
+   "id": "klempir",
+   "name": "Okapy a svody",
+   "icon": "🌧️",
+   "hints": [
+    "klempir",
+    "okap",
+    "svod",
+    "zlab",
+    "oplechovan"
+   ]
+  },
+  {
+   "id": "hromosvod",
+   "name": "Hromosvod",
+   "icon": "⚡",
+   "hints": [
+    "hromosvod",
+    "bleskosvod"
+   ]
+  },
+  {
+   "id": "komin",
+   "name": "Komín",
+   "icon": "🏭",
+   "hints": [
+    "komin",
+    "schiedel"
+   ]
+  },
+  {
+   "id": "stresni_okna",
+   "name": "Střešní okna",
+   "icon": "🔲",
+   "hints": [
+    "stresni okn",
+    "zalomena okn",
+    "velux",
+    "fakro",
+    "roto "
+   ]
+  },
+  {
+   "id": "izolace",
+   "name": "Izolace a SDK podkroví",
+   "icon": "🧶",
+   "hints": [
+    "izolace podkrov",
+    "mineralni vln",
+    "vata",
+    "sadrokarton",
+    "sdk",
+    "parozabran",
+    "podhled"
+   ]
+  },
+  {
+   "id": "okna",
+   "name": "Okna a balkonové dveře",
+   "icon": "🪟",
+   "hints": [
+    "okn",
+    "parapet",
+    "hs portal",
+    "balkonove dver"
+   ]
+  },
+  {
+   "id": "dvere",
+   "name": "Vchodové dveře",
+   "icon": "🚪",
+   "hints": [
+    "vchodov"
+   ]
+  },
+  {
+   "id": "vrata",
+   "name": "Garážová vrata",
+   "icon": "🚗",
+   "hints": [
+    "vrata",
+    "garaz"
+   ]
+  },
+  {
+   "id": "stineni",
+   "name": "Stínění",
+   "icon": "🕶️",
+   "hints": [
+    "zaluzi",
+    "rolet",
+    "screen",
+    "stineni",
+    "markyz"
+   ]
+  },
+  {
+   "id": "fasada",
+   "name": "Fasáda a sokl",
+   "icon": "🎨",
+   "hints": [
+    "fasad",
+    "sokl",
+    "zatepl",
+    "omitka venk"
+   ]
+  },
+  {
+   "id": "zabradli",
+   "name": "Zábradlí",
+   "icon": "🛡️",
+   "hints": [
+    "zabradl"
+   ]
+  },
+  {
+   "id": "terasa",
+   "name": "Terasa v podkroví",
+   "icon": "☀️",
+   "hints": [
+    "terasa v podkrov",
+    "lodzi",
+    "balkon"
+   ]
+  },
+  {
+   "id": "fve",
+   "name": "Fotovoltaika",
+   "icon": "🔆",
+   "hints": [
+    "fve",
+    "fotovolt",
+    "panely",
+    "baterie fv",
+    "stridac"
+   ]
+  },
+  {
+   "id": "tc",
+   "name": "Tepelné čerpadlo",
+   "icon": "♨️",
+   "hints": [
+    "tepelne cerpadlo",
+    "tepelneho cerpadla",
+    "cerpadlo"
+   ]
+  },
+  {
+   "id": "kotel",
+   "name": "Kotel / zdroj tepla",
+   "icon": "🔥",
+   "hints": [
+    "kotel",
+    "akumulac",
+    "zasobnik"
+   ]
+  },
+  {
+   "id": "krb",
+   "name": "Krb",
+   "icon": "🪵",
+   "hints": [
+    "krb",
+    "kamna",
+    "vlozk",
+    "obezdivk"
+   ]
+  },
+  {
+   "id": "rekuperace",
+   "name": "Rekuperace",
+   "icon": "🌬️",
+   "hints": [
+    "rekuper",
+    "vzt",
+    "vetran"
+   ]
+  },
+  {
+   "id": "klima",
+   "name": "Klimatizace",
+   "icon": "❄️",
+   "hints": [
+    "klima"
+   ]
+  },
+  {
+   "id": "podlahovka",
+   "name": "Podlahové topení a potěry",
+   "icon": "〰️",
+   "hints": [
+    "podlahove topeni",
+    "podlahove vytapeni",
+    "podlahovk",
+    "poter",
+    "anhydrit"
+   ]
+  },
+  {
+   "id": "voda",
+   "name": "Rozvody vody",
+   "icon": "💧",
+   "hints": [
+    "rozvody vody",
+    "rozvod vody",
+    "vodoinstal",
+    "zti"
+   ]
+  },
+  {
+   "id": "kanalizace",
+   "name": "Vnitřní kanalizace",
+   "icon": "🚽",
+   "hints": [
+    "vnitrni kanal",
+    "odpady"
+   ]
+  },
+  {
+   "id": "elektro",
+   "name": "Elektro a slaboproud",
+   "icon": "🔌",
+   "hints": [
+    "elektr",
+    "slaboproud",
+    "wi-fi",
+    "wifi",
+    "datov",
+    "zasuvk",
+    "rozvadec",
+    "alarm",
+    "kamer",
+    "wallbox",
+    "revize",
+    "zvonek"
+   ]
+  },
+  {
+   "id": "svetla",
+   "name": "Svítidla",
+   "icon": "💡",
+   "hints": [
+    "svitidl",
+    "svetl",
+    "lamp",
+    "osvetlen"
+   ]
+  },
+  {
+   "id": "omitky",
+   "name": "Omítky a malby",
+   "icon": "🖌️",
+   "hints": [
+    "omitk",
+    "malb",
+    "malir",
+    "sterk"
+   ]
+  },
+  {
+   "id": "podlahy",
+   "name": "Podlahy",
+   "icon": "🟫",
+   "hints": [
+    "podlah",
+    "vinyl",
+    "parket",
+    "dlazb"
+   ]
+  },
+  {
+   "id": "koupelna",
+   "name": "Koupelny a WC",
+   "icon": "🛁",
+   "hints": [
+    "koupeln",
+    "wc",
+    "sanit",
+    "obklady koup",
+    "sprch",
+    "vana",
+    "umyvadl",
+    "baterie"
+   ]
+  },
+  {
+   "id": "kuchyn",
+   "name": "Kuchyň",
+   "icon": "🍳",
+   "hints": [
+    "kuchyn",
+    "spotrebic",
+    "linka",
+    "digestor"
+   ]
+  },
+  {
+   "id": "dvere_in",
+   "name": "Vnitřní dveře",
+   "icon": "🚪",
+   "hints": [
+    "vnitrni dver",
+    "zarubn"
+   ]
+  },
+  {
+   "id": "nabytek",
+   "name": "Nábytek a vestavby",
+   "icon": "🛏️",
+   "hints": [
+    "nabytek",
+    "skrin",
+    "satn",
+    "vestav",
+    "sedack",
+    "postel"
+   ]
+  },
+  {
+   "id": "pripojky",
+   "name": "Přípojky",
+   "icon": "🔗",
+   "hints": [
+    "pripojk",
+    "bvk",
+    "gasnet",
+    "eg.d"
+   ]
+  },
+  {
+   "id": "jimka",
+   "name": "Jímka",
+   "icon": "🛢️",
+   "hints": [
+    "jimk",
+    "zump"
+   ]
+  },
+  {
+   "id": "retence",
+   "name": "Retence a vsak",
+   "icon": "🌊",
+   "hints": [
+    "retenc",
+    "vsak",
+    "destov"
+   ]
+  },
+  {
+   "id": "vjezd",
+   "name": "Vjezd a zpevněné plochy",
+   "icon": "🛣️",
+   "hints": [
+    "vjezd",
+    "zpevnen",
+    "chodnik",
+    "prijezd"
+   ]
+  },
+  {
+   "id": "pergola",
+   "name": "Pergola a zahradní terasa",
+   "icon": "⛱️",
+   "hints": [
+    "pergol",
+    "venkovni kuchyn"
+   ]
+  },
+  {
+   "id": "plot",
+   "name": "Oplocení a brána",
+   "icon": "🚧",
+   "hints": [
+    "plot",
+    "oploc",
+    "brana"
+   ]
+  },
+  {
+   "id": "zahrada",
+   "name": "Zahrada",
+   "icon": "🌳",
+   "hints": [
+    "zahrad",
+    "travnik",
+    "vysadb",
+    "zavlah",
+    "zelen"
+   ]
+  },
+  {
+   "id": "dum",
+   "name": "Celý dům",
+   "icon": "🏡",
+   "hints": [
+    "pojisten",
+    "geodet",
+    "kolaudac",
+    "lesen",
+    "projekt",
+    "stavebni dozor"
+   ]
+  }
+ ],
+ "phaseMap": [
+  {
+   "notion": "Klimatizace",
+   "web": "TZB|okna",
+   "zones": [
+    "klima"
+   ]
+  },
+  {
+   "notion": "FVE a tepelné čerpadlo",
+   "web": "TZB|krov",
+   "zones": [
+    "fve",
+    "tc"
+   ]
+  },
+  {
+   "notion": "Vodovodní přípojka",
+   "web": "přípojky",
+   "zones": [
+    "pripojky"
+   ]
+  },
+  {
+   "notion": "Jímka",
+   "web": "přípojky|zemní",
+   "zones": [
+    "jimka"
+   ]
+  },
+  {
+   "notion": "Hrubá stavba",
+   "web": "hrubá"
+  },
+  {
+   "notion": "Krov a střecha",
+   "web": "krov"
+  },
+  {
+   "notion": "Okna, dveře a stínění",
+   "web": "okna"
+  },
+  {
+   "notion": "Interiéry a podlahy",
+   "web": "podlahy|kuchyň|nábytek"
+  },
+  {
+   "notion": "Zahrada",
+   "web": "venkovní"
+  },
+  {
+   "notion": "Zemní práce|Základová",
+   "web": "zemní"
+  }
+ ]
+}

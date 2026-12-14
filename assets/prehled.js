@@ -141,6 +141,7 @@ function renderChoices(list){
 }
 
 function renderInquiries(list){
+  list = list.filter(v => !v.deleted);
   const act = list.filter(v => v.status !== 'neresime');
   const toAsk = act.filter(v => (v.status || 'pripravit') === 'pripravit');
   const wait = act.filter(v => v.status === 'poptano').length;
@@ -225,7 +226,7 @@ async function init(){
   ).then(renderChoices);
 
   tryPart(
-    () => on ? listDocs('poptavky', ['status', 'due', 'title']) : Promise.reject(new Error('offline')),
+    () => on ? listDocs('poptavky', ['status', 'due', 'title', 'deleted']) : Promise.reject(new Error('offline')),
     () => localList('rdmodrice-poptavky-v1')
   ).then(renderInquiries);
 

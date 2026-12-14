@@ -1953,3 +1953,31 @@ a.rz-icon-btn:hover{ text-decoration:none; }
   .pp-states .fchip{ flex:0 0 auto; }
   .pp-board{ grid-auto-columns:minmax(78vw, 1fr); }
 }
+
+/* Poptávky – propojení s Notionem, umisťování na siluetu */
+.pp-sync{ font-size:.82rem; color:var(--muted); padding:8px 14px; margin:-4px 0 12px; border-radius:12px; background:var(--surface-2); }
+.pp-sync.warn{ color:var(--warn); background:var(--warn-soft); }
+.pp-sync.bad{ color:var(--danger); background:color-mix(in srgb, var(--danger) 12%, transparent); }
+.pp-placebar{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:8px; padding:9px 12px; border-radius:11px;
+  background:color-mix(in srgb, #f59e0b 18%, transparent); border:1px dashed #f59e0b; font-size:.86rem; }
+.pp-placebar .btn{ margin-left:auto; }
+.pp-placebar[hidden]{ display:none; }
+.house.placing, .house.placing .hz{ cursor:crosshair; }
+.house.placing .hz:hover{ filter:drop-shadow(0 0 5px #f59e0b) drop-shadow(0 0 2px #f59e0b); }
+.pp-tray{ display:flex; flex-direction:column; gap:8px; margin-top:10px; }
+.pp-tray:empty{ display:none; }
+.pp-tray-row{ display:flex; flex-wrap:wrap; gap:5px; align-items:center; padding:8px 10px; border-radius:12px; background:var(--surface-2); }
+.pp-tray-row .pp-h{ margin-right:4px; }
+.pp-tray-row .fchip{ padding:4px 10px; font-size:.76rem; }
+.pp-tray-row .fchip small{ color:var(--muted); }
+.pp-unpl{ color:var(--warn) !important; background:var(--warn-soft) !important; border-color:transparent !important; }
+.pp-auto{ color:#7c3aed !important; background:color-mix(in srgb, #8b5cf6 14%, transparent) !important; border-color:transparent !important; }
+.pp-place-row{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px; }
+.pp-place-row .dk-muted{ flex-basis:100%; font-size:.76rem; }
+.pp-autobox{ display:inline-flex; gap:8px; align-items:center; font-size:.84rem; padding:4px 4px 4px 10px; border-radius:10px;
+  background:color-mix(in srgb, #8b5cf6 12%, transparent); }
+.house .pp-pin{ cursor:pointer; }
+.house .pp-pin path{ fill:var(--st); stroke:#fff; stroke-width:2.5; filter:drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+.house .pp-pin text{ font-size:13px; }
+.house .pp-pin.hl path{ stroke:#f59e0b; stroke-width:4; }
+.house.focus .pp-pin:not(.hl){ opacity:.45; }

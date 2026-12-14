@@ -149,7 +149,7 @@ function diaryHTML(p){
 const POPT_ST = { pripravit:['📝', 'k poptání'], poptano:['📨', 'poptáno'], nabidky:['⚖️', 'nabídky k porovnání'],
   vybrano:['✅', 'vybráno'], objednano:['📦', 'objednáno'], hotovo:['🏁', 'hotovo'], neresime:['⏸️', 'neřešíme'] };
 function inquiriesHTML(p){
-  const mine = inquiries.filter(v => v.phase === p.id && v.status !== 'neresime');
+  const mine = inquiries.filter(v => v.phase === p.id && v.status !== 'neresime' && !v.deleted);
   if(!mine.length) return '';
   const open = mine.filter(v => ['pripravit', 'poptano', 'nabidky'].includes(v.status || 'pripravit'));
   const today = new Date().toLocaleDateString('sv-SE');
@@ -257,7 +257,7 @@ async function init(){
       .catch(() => localList('rdmodrice-denik-v1')),
     (on ? listDocs('vady', ['title', 'place', 'status', 'severity', 'phase']) : Promise.reject(new Error('offline')))
       .catch(() => localList('rdmodrice-vady-v1')),
-    (on ? listDocs('poptavky', ['title', 'status', 'phase', 'due']) : Promise.reject(new Error('offline')))
+    (on ? listDocs('poptavky', ['title', 'status', 'phase', 'due', 'deleted']) : Promise.reject(new Error('offline')))
       .catch(() => localList('rdmodrice-poptavky-v1')),
   ]);
   inquiries = Array.isArray(poptavky) ? poptavky : [];

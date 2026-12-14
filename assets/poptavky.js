@@ -11,82 +11,36 @@
    Úkoly navázané na poptávku mají v kolekci `ukoly` pole `popt`.
    ============================================================ */
 
-export const STATES = [
-  { id:'pripravit', name:'K poptání',          icon:'📝' },
-  { id:'poptano',   name:'Poptáno',            icon:'📨' },
-  { id:'nabidky',   name:'Nabídky k porovnání', icon:'⚖️' },
-  { id:'vybrano',   name:'Vybráno',            icon:'✅' },
-  { id:'objednano', name:'Objednáno',          icon:'📦' },
-  { id:'hotovo',    name:'Hotovo',             icon:'🏁' },
-  { id:'neresime',  name:'Neřešíme',           icon:'⏸️' },
-];
+/* číselníky jsou v assets/poptavky-zony.json – stejný soubor čte i synchronizace s Notionem
+   (tools/notion_sync.py), aby web i Notion mluvily stejnými názvy */
+const CFG = await (await fetch(new URL('./poptavky-zony.json?v=2', import.meta.url))).json();
+export const STATES = CFG.states;
+export const GROUPS = CFG.groups;
+export const ZONES = CFG.zones;          // { id, name, icon, hints } – id = data-z v siluetě (tools/house_svg.py)
+export const WHO = CFG.who;
+export const PHASE_MAP = CFG.phaseMap;
 /* rozpracované = ještě není vybráno */
 export const isOpenState = s => ['pripravit', 'poptano', 'nabidky'].includes(s || 'pripravit');
 
-export const GROUPS = [
-  { id:'hruba',    name:'Hrubá stavba',            icon:'🧱' },
-  { id:'strecha',  name:'Střecha',                 icon:'🏠' },
-  { id:'obalka',   name:'Okna, dveře a fasáda',    icon:'🪟' },
-  { id:'tzb',      name:'Technika (TZB)',          icon:'⚡' },
-  { id:'interier', name:'Interiér',                icon:'🛋️' },
-  { id:'venek',    name:'Sítě, venek a zahrada',   icon:'🌳' },
-  { id:'ostatni',  name:'Služby a ostatní',        icon:'🧾' },
-];
-
-/* části domu – id odpovídají `data-z` v siluetě (tools/house_svg.py) */
-export const ZONES = [
-  { id:'zaklady',     name:'Základy',                 icon:'⬛' },
-  { id:'zdivo',       name:'Zdivo a příčky',          icon:'🧱' },
-  { id:'strop',       name:'Strop',                   icon:'▬' },
-  { id:'schody',      name:'Schodiště',               icon:'🪜' },
-  { id:'krov',        name:'Krov',                    icon:'🪵' },
-  { id:'strecha',     name:'Střešní krytina',         icon:'🏠' },
-  { id:'klempir',     name:'Okapy a svody',           icon:'🌧️' },
-  { id:'hromosvod',   name:'Hromosvod',               icon:'⚡' },
-  { id:'komin',       name:'Komín',                   icon:'🏭' },
-  { id:'stresni_okna',name:'Střešní okna',            icon:'🔲' },
-  { id:'izolace',     name:'Izolace a SDK podkroví',  icon:'🧶' },
-  { id:'okna',        name:'Okna a balkonové dveře',  icon:'🪟' },
-  { id:'dvere',       name:'Vchodové dveře',          icon:'🚪' },
-  { id:'vrata',       name:'Garážová vrata',          icon:'🚗' },
-  { id:'stineni',     name:'Stínění',                 icon:'🕶️' },
-  { id:'fasada',      name:'Fasáda a sokl',           icon:'🎨' },
-  { id:'zabradli',    name:'Zábradlí',                icon:'🛡️' },
-  { id:'terasa',      name:'Terasa v podkroví',       icon:'☀️' },
-  { id:'fve',         name:'Fotovoltaika',            icon:'🔆' },
-  { id:'tc',          name:'Tepelné čerpadlo',        icon:'♨️' },
-  { id:'kotel',       name:'Kotel / zdroj tepla',     icon:'🔥' },
-  { id:'krb',         name:'Krb',                     icon:'🪵' },
-  { id:'rekuperace',  name:'Rekuperace',              icon:'🌬️' },
-  { id:'klima',       name:'Klimatizace',             icon:'❄️' },
-  { id:'podlahovka',  name:'Podlahové topení a potěry', icon:'〰️' },
-  { id:'voda',        name:'Rozvody vody',            icon:'💧' },
-  { id:'kanalizace',  name:'Vnitřní kanalizace',      icon:'🚽' },
-  { id:'elektro',     name:'Elektro a slaboproud',    icon:'🔌' },
-  { id:'svetla',      name:'Svítidla',                icon:'💡' },
-  { id:'omitky',      name:'Omítky a malby',          icon:'🖌️' },
-  { id:'podlahy',     name:'Podlahy',                 icon:'🟫' },
-  { id:'koupelna',    name:'Koupelny a WC',           icon:'🛁' },
-  { id:'kuchyn',      name:'Kuchyň',                  icon:'🍳' },
-  { id:'dvere_in',    name:'Vnitřní dveře',           icon:'🚪' },
-  { id:'nabytek',     name:'Nábytek a vestavby',      icon:'🛏️' },
-  { id:'pripojky',    name:'Přípojky',                icon:'🔗' },
-  { id:'jimka',       name:'Jímka',                   icon:'🛢️' },
-  { id:'retence',     name:'Retence a vsak',          icon:'🌊' },
-  { id:'vjezd',       name:'Vjezd a zpevněné plochy', icon:'🛣️' },
-  { id:'pergola',     name:'Pergola a zahradní terasa', icon:'⛱️' },
-  { id:'plot',        name:'Oplocení a brána',        icon:'🚧' },
-  { id:'zahrada',     name:'Zahrada',                 icon:'🌳' },
-  { id:'dum',         name:'Celý dům',                icon:'🏡' },
-];
-
-/* kdo to řeší – předvolby; cokoli jiného je volně napsané jméno */
-export const WHO = [
-  { id:'Vladimír', name:'Vladimír',          icon:'🧔' },
-  { id:'Lucka',    name:'Lucka',             icon:'👩' },
-  { id:'oba',      name:'Vladimír + Lucka',  icon:'👫' },
-  { id:'Jirka',    name:'Jirka (tchán)',     icon:'👷' },
-];
+/* odhad části domu z názvu (a když nic, ze zadání) podle klíčových slov – nejdelší slova první,
+   nalezený úsek se „spotřebuje“, aby „střešní okna“ nebyla zároveň „okna“. Stejně v tools/notion_sync.py. */
+const foldTxt = s => String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export function inferZones(title, spec){
+  const pairs = ZONES.flatMap(z => (z.hints || []).map(h => [h, z.id])).sort((a, b) => b[0].length - a[0].length);
+  const run = txt => {
+    let t = ' ' + foldTxt(txt) + ' ';
+    const out = [];
+    for(const [h, id] of pairs){
+      const i = t.indexOf(h);
+      if(i < 0) continue;
+      t = t.slice(0, i) + ' '.repeat(h.length) + t.slice(i + h.length);
+      if(!out.includes(id)) out.push(id);
+    }
+    return out;
+  };
+  const a = run(title);
+  return a.length ? a : run(spec);
+}
 export const whoLabel = w => { const p = WHO.find(x => x.id === w); return p ? p.name : (w || ''); };
 
 /* termíny podle fáze: objednat = začátek fáze − dodací lhůta, poptat = o 3 týdny dřív */
@@ -232,9 +186,10 @@ export const SEED = [
     spec:'Pozice vývodů hlídat už u elektroinstalace (v Editoru výkresů jsou značky světel).' },
 
   // ---------- Sítě, venek a zahrada ----------
-  { group:'venek', title:'Realizace přípojek vody a plynu', zones:['pripojky'], ph:PH.pripojky, bi:/voda – přípojka/i, lead:4, who:'Vladimír',
+  { group:'venek', title:'Realizace přípojek vody a plynu', zones:['pripojky'], ph:PH.pripojky, bi:/voda – přípojka/i, lead:4, who:'Vladimír', status:'objednano',
     spec:'BVK (PE 32, 4,1 m, vodoměrná šachta) a GasNet (PE 40, HUP na hranici) – podrobnosti na stránce Přípojky.' },
-  { group:'venek', title:'Jímka na vyvážení 6,4 m³', zones:['jimka'], ph:PH.pripojky, bi:/jímka/i, lead:3 },
+  { group:'venek', title:'Jímka na vyvážení 6,4 m³', zones:['jimka'], ph:PH.pripojky, bi:/jímka/i, lead:3, status:'hotovo',
+    spec:'Podle Notionu (Harmonogram) je jímka hotová.' },
   { group:'venek', title:'Retenční nádrž a vsakovací bloky', zones:['retence'], ph:PH.venek, lead:3,
     spec:'Dešťovka ze střechy do retence a vsaku 4× AS-KRECHT v zahradě (2,2 m od domu).' },
   { group:'venek', title:'Vjezd a zpevněné plochy', zones:['vjezd'], ph:PH.venek, bi:/zpevněné plochy/i, lead:3,
