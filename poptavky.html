@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="assets/style.css?v=pp2" />
+<link rel="stylesheet" href="assets/style.css?v=pp8" />
 <script src="assets/site.js"></script>
 <script type="module" src="assets/search.js"></script>
 </head>
@@ -90,12 +90,18 @@
   <div id="syncInfo" class="pp-sync" hidden></div>
   <div id="sum" class="pp-sum"></div>
 
-  <div class="pp-layout">
+  <div class="pp-layout" id="layout">
     <aside class="pp-side">
       <div class="pp-house-card" id="houseCard">
         <div class="pp-house-bar">
           <label class="pp-switch"><input type="checkbox" id="tintToggle"> <span>🎨 Barvy podle stavu</span></label>
           <span class="pp-zonepick" id="zoneInfo"></span>
+          <div class="pp-zoom" role="group" aria-label="Zvětšení siluety">
+            <button type="button" class="kt-ic" data-zoom="out" title="Oddálit" aria-label="Oddálit">−</button>
+            <button type="button" class="kt-ic" data-zoom="in" title="Přiblížit" aria-label="Přiblížit">＋</button>
+            <button type="button" class="kt-ic" data-zoom="reset" title="Celý dům" aria-label="Zobrazit celý dům" hidden>⟲</button>
+            <button type="button" class="btn pp-small" id="bigBtn" title="Zvětšit na celou obrazovku (Esc zavře)">⛶ Zvětšit</button>
+          </div>
         </div>
         <div class="pp-house-wrap" id="houseWrap">
 <!--HOUSE-SVG--><svg class="house" id="house" viewBox="0 0 1040 450" role="img" aria-label="Silueta domu – klikni na část domu a zobrazí se, co k ní je potřeba poptat"><g class="hz" data-z="dum"><path d="M64,232 L72,90 L488,90 L496,232 L480,232 L480,380 L80,380 L80,232 Z" class="h-outline"/><path d="M636,274 L800,160 L896,226 L902,226 L902,290 L954,290 L954,381 L646,381 L646,274 Z" class="h-outline"/></g>
@@ -171,7 +177,8 @@
         <select id="fWho" class="pp-sel" aria-label="Kdo to řeší"></select>
         <div class="pp-view" role="group" aria-label="Zobrazení">
           <button type="button" class="fchip" data-view="list">☰ Seznam</button>
-          <button type="button" class="fchip" data-view="board">▦ Podle stavu</button>
+          <button type="button" class="fchip" data-view="board">▦ Kanban</button>
+          <button type="button" class="fchip" data-view="mind">🧠 Mapa</button>
         </div>
         <button type="button" class="btn primary" id="addBtn">＋ Nová poptávka</button>
       </div>
@@ -341,6 +348,8 @@ function renderFilters(){
   const whoOpts = [['', '👥 Kdokoli'], ...WHO.map(w => [w.id, w.icon + ' ' + w.name]), ['*', '✍️ Někdo jiný'], ['-', '— nepřiřazeno —']];
   $('fWho').innerHTML = whoOpts.map(([v, l]) => `<option value="${esc(v)}"${pref.who === v ? ' selected' : ''}>${esc(l)}</option>`).join('');
   document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === pref.view));
+  $('fState').hidden = pref.view === 'board';
+  $('layout').classList.toggle('wideview', pref.view !== 'list');
 }
 
 /* ---------- řádek / detail ---------- */
@@ -539,6 +548,51 @@ function sorted(list){
   return list.slice().sort((a, b) => (stOrder[a.status || 'pripravit'] - stOrder[b.status || 'pripravit'])
     || sortKey(a).localeCompare(sortKey(b)) || (a.order || 0) - (b.order || 0));
 }
+/* ---------- myšlenková mapa: dům uprostřed → skupiny → věci (SVG, rozložení vlevo/vpravo) ---------- */
+function mindHTML(list){
+  const short = (t, n) => (t = String(t || '')).length > n ? t.slice(0, n - 1) + '…' : t;
+  const groups = GROUPS.map(g => ({ g, its: sorted(list.filter(it => (it.group || 'ostatni') === g.id)) })).filter(x => x.its.length);
+  // rozdělit skupiny na levou a pravou stranu, ať jsou zhruba stejně vysoké
+  const L = [], R = []; let hl = 0, hr = 0;
+  groups.forEach(x => { if(hl <= hr){ L.push(x); hl += x.its.length + 1; } else { R.push(x); hr += x.its.length + 1; } });
+  const ROW = 30, GAP = 22, PAD = 30, W = 1240, CX = W / 2, GX = 230, IX = 330, IW = 270;
+  const sideH = side => side.reduce((h, x) => h + x.its.length * ROW + GAP, 0) - GAP;
+  const H = Math.max(sideH(L), sideH(R), 120) + PAD * 2;
+  const CY = H / 2;
+  const curve = (x1, y1, x2, y2) => { const m = (x1 + x2) / 2; return `M${x1},${y1} C${m},${y1} ${m},${y2} ${x2},${y2}`; };
+  let links = '', nodes = '';
+  const lay = (side, dir) => {
+    let y = (H - sideH(side)) / 2;
+    side.forEach(({ g, its }) => {
+      const y0 = y, gy = y0 + (its.length * ROW) / 2 - ROW / 2 + ROW / 2;
+      const gx = CX + dir * GX, ix = CX + dir * IX;
+      const done = its.filter(it => !isOpenState(it.status || 'pripravit')).length;
+      links += `<path class="mm-l1" d="${curve(CX + dir * 70, CY, gx - dir * 75, gy)}"/>`;
+      its.forEach((it, i) => {
+        const iy = y0 + i * ROW + ROW / 2, st = it.status || 'pripravit', S = ST[st] || ST.pripravit;
+        links += `<path class="mm-l2 st-${st}" d="${curve(gx + dir * 75, gy, ix, iy)}"/>`;
+        const rx = dir > 0 ? ix : ix - IW;
+        const ch = chosenOf(it);
+        nodes += `<g class="mm-item st-${st}" data-goto="${esc(it.id)}" data-id="${esc(it.id)}" tabindex="0">
+          <rect x="${rx}" y="${iy - 12}" width="${IW}" height="24" rx="12"/>
+          <text x="${rx + 12}" y="${iy + 4.5}">${S.icon} ${esc(short(it.title, 34))}${ch ? ' ✅' : ''}${unplaced(it) ? ' ❓' : ''}</text>
+          <title>${esc(it.title)} – ${esc(S.name)}${it.who ? ' · ' + esc(whoLabel(it.who)) : ''}</title></g>`;
+      });
+      nodes += `<g class="mm-group"><rect x="${gx - 75}" y="${gy - 19}" width="150" height="38" rx="12"/>
+        <text x="${gx}" y="${gy - 2}" text-anchor="middle">${g.icon} ${esc(short(g.name, 18))}</text>
+        <text class="mm-sub" x="${gx}" y="${gy + 13}" text-anchor="middle">${done}/${its.length} vyřešeno</text></g>`;
+      y += its.length * ROW + GAP;
+    });
+  };
+  lay(L, -1); lay(R, 1);
+  const open = list.filter(it => isOpenState(it.status || 'pripravit')).length;
+  nodes += `<g class="mm-center"><rect x="${CX - 70}" y="${CY - 34}" width="140" height="68" rx="20"/>
+    <text x="${CX}" y="${CY - 6}" text-anchor="middle">🏠 RD Modřice</text>
+    <text class="mm-sub" x="${CX}" y="${CY + 15}" text-anchor="middle">${list.length} věcí · ${open} rozprac.</text></g>`;
+  return `<p class="dk-muted pp-hint">Uprostřed dům, kolem skupiny a jednotlivé věci obarvené podle stavu. Klik na věc otevře detail, filtry nahoře platí i tady.</p>
+    <div class="pp-mind"><svg class="mm" viewBox="0 0 ${W} ${H}" style="min-width:${W * 0.72}px" role="img" aria-label="Myšlenková mapa poptávek">${links}${nodes}</svg></div>`;
+}
+
 function renderList(){
   const list = items.filter(it => matches(it));
   let html = '';
@@ -547,17 +601,23 @@ function renderList(){
       ? 'Tomuhle filtru nic neodpovídá.' + (zoneFilter ? ' <button type="button" class="pp-link" data-clearzone>Zrušit výběr části domu</button>' : '')
       : 'Zatím tu nic není – přidejte první poptávku.'}</p></div>`;
   } else if(pref.view === 'board'){
-    const cols = STATES.filter(s => pref.state === 'all' || pref.state === 'open' ? (pref.state === 'all' || isOpenState(s.id)) : s.id === pref.state);
-    html = `<div class="pp-board">${cols.map(s => {
-      const inCol = sorted(list.filter(it => (it.status || 'pripravit') === s.id));
-      return `<div class="pp-col st-${s.id}"><h3>${s.icon} ${esc(s.name)} <span>${inCol.length}</span></h3>
-        ${inCol.map(it => { const ch = chosenOf(it), best = bestOf(it);
-          return `<button type="button" class="pp-card" data-goto="${esc(it.id)}" data-id="${esc(it.id)}">
+    // kanban: vždy všechny stavy (filtr stavu se tu nepoužije), karty jde přetáhnout do jiného sloupce
+    const all = items.filter(it => matches(it, true));
+    html = `<p class="dk-muted pp-hint">Kartu přetáhni do jiného sloupce (na mobilu změň stav výběrem na kartě). Klik otevře detail.</p>
+      <div class="pp-board">${STATES.map(s => {
+      const inCol = sorted(all.filter(it => (it.status || 'pripravit') === s.id));
+      return `<div class="pp-col st-${s.id}" data-col="${s.id}"><h3>${s.icon} ${esc(s.name)} <span>${inCol.length}</span></h3>
+        ${inCol.map(it => { const ch = chosenOf(it), best = bestOf(it), gr = GR[it.group] || {};
+          return `<div class="pp-card" role="button" tabindex="0" draggable="true" data-goto="${esc(it.id)}" data-id="${esc(it.id)}">
           <b>${esc(it.title)}</b>
-          <span class="uk-meta">${whoChip(it.who)}${dueChip(it)}${ch ? `<span class="uk-chip pp-chosen">✅ ${esc(ch.supplier || '')}</span>`
-            : best ? `<span class="uk-chip">od ${esc(fmtMoney(best.price))}</span>` : ''}</span></button>`; }).join('') || '<p class="dk-muted">—</p>'}
+          <span class="uk-meta"><span class="uk-chip">${gr.icon || ''} ${esc(gr.name || '')}</span>${whoChip(it.who)}${dueChip(it)}${ch ? `<span class="uk-chip pp-chosen">✅ ${esc(ch.supplier || '')}</span>`
+            : best ? `<span class="uk-chip">od ${esc(fmtMoney(best.price))}</span>` : ''}</span>
+          <select class="pp-in pp-card-st" data-f="status" data-id="${esc(it.id)}" aria-label="Stav">${
+            STATES.map(x => opt(x.id, x.icon + ' ' + x.name, it.status || 'pripravit')).join('')}</select></div>`; }).join('') || '<p class="dk-muted pp-colempty">—</p>'}
       </div>`;
     }).join('')}</div>`;
+  } else if(pref.view === 'mind'){
+    html = mindHTML(list);
   } else {
     html = GROUPS.map(g => {
       const inG = sorted(list.filter(it => (it.group || 'ostatni') === g.id));
@@ -725,7 +785,86 @@ $('houseWrap').addEventListener('mousemove', e => {
   showTip(g, e);
 });
 $('houseWrap').addEventListener('mouseleave', () => { tip.hidden = true; });
+/* ---------- zvětšení: celá obrazovka + přiblížení / posun (kolečko, tažení, dva prsty) ---------- */
+const VB0 = { x:0, y:0, w:1040, h:450 };
+let vb = { ...VB0 }, big = false, dragged = false;
+const clampN = (v, a, b) => Math.min(b, Math.max(a, v));
+function aspect(){                       // ve zvětšeném okně se výřez přizpůsobí tvaru obrazovky
+  if(!big) return VB0.h / VB0.w;
+  const r = house().getBoundingClientRect();
+  return r.width > 0 && r.height > 0 ? r.height / r.width : VB0.h / VB0.w;
+}
+function applyVB(){
+  vb.w = clampN(vb.w, VB0.w / 8, VB0.w); vb.h = vb.w * aspect();
+  vb.x = clampN(vb.x, 0, VB0.w - vb.w);
+  vb.y = vb.h >= VB0.h ? (VB0.h - vb.h) / 2 : clampN(vb.y, 0, VB0.h - vb.h);
+  house().setAttribute('viewBox', `${vb.x.toFixed(1)} ${vb.y.toFixed(1)} ${vb.w.toFixed(1)} ${vb.h.toFixed(1)}`);
+  const zoomed = vb.w < VB0.w - 0.5 || vb.h < VB0.h - 0.5;
+  house().classList.toggle('zoomed', zoomed);
+  document.querySelector('[data-zoom="reset"]').hidden = !zoomed;
+}
+function svgPoint(cx, cy){
+  const svg = house(), pt = svg.createSVGPoint(); pt.x = cx; pt.y = cy;
+  return pt.matrixTransform(svg.getScreenCTM().inverse());
+}
+function zoomAt(f, cx, cy){              // cx, cy = bod na obrazovce, který zůstane na místě
+  const p = svgPoint(cx, cy), nw = clampN(vb.w * f, VB0.w / 8, VB0.w), k = nw / vb.w;
+  vb.x = p.x - (p.x - vb.x) * k; vb.y = p.y - (p.y - vb.y) * k; vb.w = nw;
+  applyVB();
+}
+function zoomCenter(f){ const r = house().getBoundingClientRect(); zoomAt(f, r.left + r.width / 2, r.top + r.height / 2); }
+function setBig(on){
+  big = on;
+  $('houseCard').classList.toggle('big', on);
+  document.body.classList.toggle('pp-big', on);
+  $('bigBtn').textContent = on ? '✕ Zavřít' : '⛶ Zvětšit';
+  tip.hidden = true;
+  vb = { ...VB0 };
+  if(on && aspect() > 1){ vb.w = 540; vb.y = 0; }   // telefon na výšku: začít pohledem ze zahrady, řez je vedle (posunout prstem)
+  applyVB();
+}
+addEventListener('resize', () => { if(big) applyVB(); });
+$('bigBtn').addEventListener('click', () => setBig(!big));
+document.querySelectorAll('[data-zoom]').forEach(b => b.addEventListener('click', () => {
+  const z = b.dataset.zoom;
+  if(z === 'reset'){ vb = { ...VB0 }; applyVB(); } else zoomCenter(z === 'in' ? 1 / 1.5 : 1.5);
+}));
+$('houseWrap').addEventListener('wheel', e => {
+  // na stránce se kolečkem dál normálně roluje; přibližuje se ve zvětšeném okně nebo s Ctrl/⌘
+  if(!big && !e.ctrlKey && !e.metaKey) return;
+  e.preventDefault();
+  zoomAt(Math.exp(e.deltaY * 0.0015), e.clientX, e.clientY);
+}, { passive:false });
+const ptrs = new Map();
+let pinch = null, panStart = null;
+$('houseWrap').addEventListener('pointerdown', e => {
+  ptrs.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  dragged = false;
+  if(ptrs.size === 1) panStart = { x:e.clientX, y:e.clientY, vx:vb.x, vy:vb.y };
+  if(ptrs.size === 2){ const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), w: vb.w }; }
+});
+$('houseWrap').addEventListener('pointermove', e => {
+  if(!ptrs.has(e.pointerId)) return;
+  ptrs.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  if(ptrs.size === 2 && pinch){
+    const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+    if(d > 0){ zoomAt((pinch.w * pinch.d / d) / vb.w, (a.x + b.x) / 2, (a.y + b.y) / 2); dragged = true; }
+    return;
+  }
+  if(ptrs.size === 1 && panStart && house().classList.contains('zoomed')){
+    const dx = e.clientX - panStart.x, dy = e.clientY - panStart.y;
+    if(!dragged && Math.hypot(dx, dy) < 5) return;
+    dragged = true; tip.hidden = true;
+    const k = vb.w / house().getBoundingClientRect().width;
+    vb.x = panStart.vx - dx * k; vb.y = panStart.vy - dy * k; applyVB();
+  }
+});
+const ptrEnd = e => { ptrs.delete(e.pointerId); if(ptrs.size < 2) pinch = null; if(!ptrs.size) panStart = null; };
+['pointerup', 'pointercancel', 'pointerleave'].forEach(t => $('houseWrap').addEventListener(t, ptrEnd));
+$('houseWrap').addEventListener('dblclick', e => { if(!placing) zoomAt(1 / 1.8, e.clientX, e.clientY); });
+
 $('houseWrap').addEventListener('click', e => {
+  if(dragged){ dragged = false; return; }    // konec posunu, ne klik
   const svg = house();
   if(placing){
     const it = itemById(placing); placing = null;
@@ -741,10 +880,18 @@ $('houseWrap').addEventListener('click', e => {
     renderHouse(); return;
   }
   const pin = e.target.closest('[data-pin]');
-  if(pin){ gotoItem(pin.dataset.pin); return; }
-  const g = e.target.closest('.hz'); if(g && g.dataset.z !== 'dum') setZone(g.dataset.z);
+  if(pin){ if(big) setBig(false); gotoItem(pin.dataset.pin); return; }
+  const g = e.target.closest('.hz');
+  if(g && g.dataset.z !== 'dum'){
+    if(big){ setBig(false); zoneFilter = ''; }   // ve zvětšeném okně klik ukáže seznam té části domu
+    setZone(g.dataset.z);
+  }
 });
-document.addEventListener('keydown', e => { if(e.key === 'Escape' && placing){ placing = null; renderHouse(); } });
+document.addEventListener('keydown', e => {
+  if(e.key !== 'Escape') return;
+  if(placing){ placing = null; renderHouse(); return; }
+  if(big) setBig(false);
+});
 function gotoItem(id){
   pref.view = 'list'; savePref(); open.add(id); sticky.add(id); saveOpen(); zoneFilter = ''; render();
   const el = $('list').querySelector(`.pp-item[data-id="${CSS.escape(id)}"]`);
@@ -769,6 +916,26 @@ $('list').addEventListener('mouseover', e => {
   const zs = zonesOf(it); if(String(hoverZones) !== String(zs) || hoverId !== it.id) setHover(zs, it.id);
 });
 $('list').addEventListener('mouseleave', () => setHover(null));
+let dragId = null;
+$('list').addEventListener('dragstart', e => {
+  const c = e.target.closest && e.target.closest('.pp-card'); if(!c) return;
+  dragId = c.dataset.id; c.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId);
+});
+$('list').addEventListener('dragend', e => { dragId = null; $('list').querySelectorAll('.dragging, .dropover').forEach(x => x.classList.remove('dragging', 'dropover')); });
+$('list').addEventListener('dragover', e => {
+  const col = e.target.closest('[data-col]'); if(!col || !dragId) return;
+  e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+  $('list').querySelectorAll('.dropover').forEach(x => x !== col && x.classList.remove('dropover'));
+  col.classList.add('dropover');
+});
+$('list').addEventListener('drop', e => {
+  const col = e.target.closest('[data-col]'); if(!col || !dragId) return;
+  e.preventDefault();
+  const id = dragId; dragId = null;
+  col.classList.remove('dropover');
+  setField(id, 'status', col.dataset.col);
+});
 $('list').addEventListener('toggle', e => {
   const d = e.target.closest && e.target.closest('[data-zed]'); if(!d) return;
   if(d.open) zedOpen.add(d.dataset.zed); else zedOpen.delete(d.dataset.zed);
@@ -781,6 +948,8 @@ function toggleRow(id){
 $('list').addEventListener('keydown', e => {
   const r = e.target.closest('[data-toggle]');
   if(r && (e.key === 'Enter' || e.key === ' ') && e.target === r){ e.preventDefault(); toggleRow(r.dataset.toggle); return; }
+  const gk = e.target.closest && e.target.closest('[data-goto]');
+  if(gk && e.key === 'Enter' && e.target === gk){ e.preventDefault(); gk.click(); return; }
   if(e.key === 'Enter' && e.target.closest('.pp-addoff') && e.target.tagName === 'INPUT'){ e.preventDefault(); addOffer(e.target.closest('.pp-addoff').dataset.addoff); }
   if(e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.closest('.pp-addnote')){ e.preventDefault(); addNote(e.target.closest('.pp-addnote').dataset.addnote); }
 });
@@ -790,7 +959,7 @@ $('list').addEventListener('click', async e => {
   const tg = t.closest('[data-toggle]');
   if(tg && !t.closest('a, button, select, input')){ toggleRow(tg.dataset.toggle); return; }
   const go = t.closest('[data-goto]');
-  if(go){ pref.view = 'list'; savePref(); open.add(go.dataset.goto); saveOpen(); render();
+  if(go && !t.closest('select')){ pref.view = 'list'; savePref(); open.add(go.dataset.goto); saveOpen(); render();
     const el = $('list').querySelector(`.pp-item[data-id="${CSS.escape(go.dataset.goto)}"]`); if(el) el.scrollIntoView({ behavior:'smooth', block:'center' }); return; }
   const pk = t.closest('[data-pick]');
   if(pk){

@@ -1981,3 +1981,63 @@ a.rz-icon-btn:hover{ text-decoration:none; }
 .house .pp-pin text{ font-size:13px; }
 .house .pp-pin.hl path{ stroke:#f59e0b; stroke-width:4; }
 .house.focus .pp-pin:not(.hl){ opacity:.45; }
+
+/* Poptávky – zvětšení siluety (celá obrazovka, přiblížení, posun) */
+.pp-zoom{ display:inline-flex; align-items:center; gap:2px; margin-left:auto; }
+.pp-zoom .kt-ic{ font-size:1.1rem; font-weight:700; padding:3px 9px; border:1px solid var(--border); background:var(--surface); color:var(--text); }
+.pp-zoom .kt-ic:hover{ border-color:var(--accent); }
+.pp-zoom .kt-ic[hidden]{ display:none; }
+.pp-zoom .btn{ margin-left:4px; }
+.house{ touch-action:pan-y; }
+.house.zoomed{ touch-action:none; cursor:grab; }
+.house.zoomed:active{ cursor:grabbing; }
+body.pp-big{ overflow:hidden; }
+body.pp-big .pp-side{ position:relative; top:auto; z-index:210; }
+body.pp-big::after{ content:""; position:fixed; inset:0; background:rgba(8,12,18,.55); z-index:190; }
+.pp-house-card.big{ position:fixed; inset:clamp(6px, 2vw, 24px); z-index:200; display:flex; flex-direction:column;
+  overflow:auto; box-shadow:var(--shadow-lg); }
+.pp-house-card.big .pp-house-wrap{ flex:1 1 auto; display:flex; align-items:center; justify-content:center; min-height:0; }
+.pp-house-card.big .house{ width:100%; height:100%; max-height:calc(100vh - 150px); touch-action:none; }
+.pp-house-card.big .pp-house-wrap{ position:relative; }
+@media (max-width:720px){
+  .pp-house-card.big{ inset:0; border-radius:0; padding:8px; }
+  .pp-house-card.big .pp-zonechips, .pp-house-card.big .pp-legend, .pp-house-card.big #zoneInfo{ display:none; }
+  .pp-house-card.big .house{ max-height:none; height:calc(100vh - 70px); height:calc(100dvh - 70px); }
+}
+.pp-house-card.big .pp-zonechips{ max-height:none; }
+.pp-house-card.big .pp-tray{ display:none; }
+
+/* Poptávky – kanban a myšlenková mapa */
+.pp-hint{ margin:0 0 10px; font-size:.8rem; }
+.pp-board{ grid-auto-columns:minmax(176px, 1fr); }
+.pp-col{ transition:background .12s ease, outline-color .12s ease; outline:2px dashed transparent; outline-offset:-2px; min-height:120px; }
+.pp-col.dropover{ outline-color:var(--st); background:color-mix(in srgb, var(--st) 10%, var(--surface-2)); }
+.pp-card{ border-left:3px solid var(--st); }
+.pp-col .pp-card{ --st:inherit; }
+.pp-card.dragging{ opacity:.45; }
+.pp-card[draggable="true"]{ cursor:grab; }
+.pp-card-st{ font-size:.74rem; padding:4px 6px; display:none; }
+@media (hover:none), (max-width:720px){ .pp-card-st{ display:block; } }
+.pp-colempty{ margin:4px 0; }
+.pp-mind{ overflow-x:auto; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); padding:6px; box-shadow:var(--shadow-sm); }
+.mm{ width:100%; height:auto; display:block; font-family:Inter, system-ui, sans-serif; }
+.mm .mm-l1{ fill:none; stroke:var(--border-strong); stroke-width:3; }
+.mm .mm-l2{ fill:none; stroke:var(--st); stroke-width:1.6; opacity:.55; }
+.mm .mm-center rect{ fill:var(--accent); }
+.mm .mm-center text{ fill:#fff; font-size:15px; font-weight:800; }
+.mm .mm-center .mm-sub{ font-size:11px; font-weight:600; opacity:.9; }
+.mm .mm-group rect{ fill:var(--surface-2); stroke:var(--border-strong); stroke-width:1.5; }
+.mm .mm-group text{ fill:var(--text); font-size:13px; font-weight:750; }
+.mm .mm-sub{ fill:var(--muted); font-size:10.5px; font-weight:600; }
+.mm .mm-item{ cursor:pointer; }
+.mm .mm-item rect{ fill:color-mix(in srgb, var(--st) 15%, var(--surface)); stroke:var(--st); stroke-width:1.4; transition:fill .12s ease; }
+.mm .mm-item text{ fill:var(--text); font-size:12px; font-weight:600; }
+.mm .mm-item:hover rect, .mm .mm-item:focus rect{ fill:color-mix(in srgb, var(--st) 32%, var(--surface)); stroke-width:2.4; }
+.mm .mm-item:focus{ outline:none; }
+.pp-states[hidden]{ display:none; }
+@media (min-width:1150px){
+  .pp-layout.wideview{ grid-template-columns:minmax(0,1fr); }
+  .pp-layout.wideview .pp-side{ position:static; }
+}
+.pp-layout.wideview .pp-house-card:not(.big) .pp-house-wrap{ max-width:860px; margin:0 auto; }
+.pp-layout.wideview .pp-house-card:not(.big) .pp-zonechips{ max-height:96px; }

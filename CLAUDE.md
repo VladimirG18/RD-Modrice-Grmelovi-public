@@ -169,7 +169,11 @@ Před pushem lokálně ověř (nejlépe v prohlížeči přes Playwright, viz §
   Notionu); co se nedá odhadnout nebo má neznámou část, je v přihrádce „❓ Mimo siluetu“ a umístí se klikem –
   na díl domu (přidá zónu) nebo na prázdné místo (špendlík `pin`, v Notionu „Pozice v siluetě“ = „x,y“).
   **Silueta** = inline SVG (pohled ze zahrady + řez) z `tools/house_svg.py` (přepíše blok `<!--HOUSE-SVG-->`);
-  díly `<g class="hz" data-z="<zóna>">`. Propojení na webu: „↧ Převzít do rozpočtu“ (`priceUnoff` + `rozpocet_log`),
+  díly `<g class="hz" data-z="<zóna>">`. Silueta jde **zvětšit** (⛶ = celá obrazovka, Esc zavře) a přibližovat
+  (＋/−, kolečko ve zvětšeném okně nebo s Ctrl, dvojklik, dva prsty) a posouvat tažením – mění se `viewBox` (`applyVB`).
+  **Zobrazení seznamu** (`pref.view`): ☰ Seznam (po skupinách), ▦ Kanban (všechny stavy, přetažení karty mezi sloupci
+  = změna stavu, na mobilu výběr na kartě) a 🧠 Mapa (`mindHTML` – myšlenková mapa: dům → skupiny → věci, SVG).
+  Propojení na webu: „↧ Převzít do rozpočtu“ (`priceUnoff` + `rozpocet_log`),
   „＋ Úkol“ (úkol skupiny „Poptávky“ s `popt`), 📇 Kontakty, dlaždice na Přehledu, sekce v detailu fáze, vyhledávání.
 - `vady.html` – **Vady a nedodělky** (kolekce `vady`, plné fotky v `vady_foto` – v dokumentu vady je jen
   náhled `photos:[{t: data URL ~480 px, f: id v vady_foto}]`, plná fotka se stáhne až v lightboxu).
