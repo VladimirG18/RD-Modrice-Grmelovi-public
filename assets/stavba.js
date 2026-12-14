@@ -39,7 +39,7 @@ const EXTRA = [
 ];
 const extraFor = p => EXTRA.filter(e => e.match.test(p.name || ''));
 
-let T = { phases:[], kroky:[] }, photos = [], budget = null, tasks = [], diary = [], defects = [];
+let T = { phases:[], kroky:[] }, photos = [], budget = null, tasks = [], diary = [], defects = [], inquiries = [];
 const thumbs = new Map();                 // id fotky → náhled
 
 const stepsOf = p => T.kroky.filter(k => k.phase === p.id);
@@ -145,6 +145,22 @@ function diaryHTML(p){
     <a class="ph-link" href="denik.html">📒 ${mine.length > 6 ? `Všech ${mine.length} zápisů` : 'Stavební deník'} →</a>`;
 }
 
+/* poptávky navázané na fázi (poptavky.html) */
+const POPT_ST = { pripravit:['📝', 'k poptání'], poptano:['📨', 'poptáno'], nabidky:['⚖️', 'nabídky k porovnání'],
+  vybrano:['✅', 'vybráno'], objednano:['📦', 'objednáno'], hotovo:['🏁', 'hotovo'], neresime:['⏸️', 'neřešíme'] };
+function inquiriesHTML(p){
+  const mine = inquiries.filter(v => v.phase === p.id && v.status !== 'neresime');
+  if(!mine.length) return '';
+  const open = mine.filter(v => ['pripravit', 'poptano', 'nabidky'].includes(v.status || 'pripravit'));
+  const today = new Date().toLocaleDateString('sv-SE');
+  return `<h3>Poptávky <span class="ph-d-n">${mine.length - open.length}/${mine.length}</span></h3>
+    ${open.length ? `<ul class="ph-d-steps">${open.slice(0, 8).map(v => { const [ic, lb] = POPT_ST[v.status || 'pripravit'];
+      return `<li class="st-planovano"><span aria-hidden="true">${ic}</span><span>${esc(v.title)}</span><small${
+        v.due && v.due < today && (v.status || 'pripravit') === 'pripravit' ? ' class="rz-over"' : ''}>${esc(lb)}${v.due && (v.status || 'pripravit') === 'pripravit' ? ' · do ' + esc(fmtDay(v.due)) : ''}</small></li>`; }).join('')}</ul>`
+      : '<p class="ph-d-empty">Všechno k této fázi je vybrané. ✅</p>'}
+    <a class="ph-link" href="poptavky.html">📨 ${open.length > 8 ? `Všech ${open.length} otevřených poptávek` : 'Poptávky'} →</a>`;
+}
+
 /* úkoly rodiny navázané na fázi (assets/ukoly.js, checklist.html) */
 function tasksHTML(p){
   const mine = tasks.filter(t => t.phase === p.id);
@@ -180,6 +196,7 @@ async function openPhase(id, focusBack){
           <span aria-hidden="true">${STEP_ICON[k.status] || '📋'}</span><span>${esc(k.text)}</span>${
           k.when ? `<small>${esc(k.when)}</small>` : ''}</li>`).join('')}</ul>` : ''}
       ${tasksHTML(p)}
+      ${inquiriesHTML(p)}
       ${diaryHTML(p)}
       ${defectsHTML(p)}
       ${hist.length ? `<h3>Záznamy</h3><ul class="subtl">${hist.map(([w, t]) => `<li><b>${esc(w)}</b> – ${esc(t)}</li>`).join('')}</ul>` : ''}
@@ -228,7 +245,7 @@ document.addEventListener('keydown', e => { if(e.key === 'Escape') closeModal();
 /* ---------- načtení ---------- */
 async function init(){
   const on = online();
-  const [timeline, fotky, rozpocet, ukoly, denik, vady] = await Promise.all([
+  const [timeline, fotky, rozpocet, ukoly, denik, vady, poptavky] = await Promise.all([
     loadTimeline().catch(e => { console.warn(e); return null; }),
     (on ? listDocs('fotky', ['date', 'caption', 'phase', 'phaseName', 'phaseManual', 'ts', 'src']) : Promise.reject(new Error('offline')))
       .catch(() => localList('rdmodrice-fotky-v1')),
@@ -240,7 +257,10 @@ async function init(){
       .catch(() => localList('rdmodrice-denik-v1')),
     (on ? listDocs('vady', ['title', 'place', 'status', 'severity', 'phase']) : Promise.reject(new Error('offline')))
       .catch(() => localList('rdmodrice-vady-v1')),
+    (on ? listDocs('poptavky', ['title', 'status', 'phase', 'due']) : Promise.reject(new Error('offline')))
+      .catch(() => localList('rdmodrice-poptavky-v1')),
   ]);
+  inquiries = Array.isArray(poptavky) ? poptavky : [];
   defects = Array.isArray(vady) ? vady : [];
   diary = Array.isArray(denik) ? denik : [];
   tasks = Array.isArray(ukoly) ? ukoly : [];

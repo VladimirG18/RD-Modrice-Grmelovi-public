@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>RD Modřice – Poptávky</title>
+<meta name="description" content="Soupis všeho, co je na dům potřeba poptat a vybrat – nabídky, termíny, kdo to řeší, vazba na rozpočet a harmonogram, s klikací siluetou domu." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%A0%3C/text%3E%3C/svg%3E" />
+<script>(function(){try{var t=localStorage.getItem('rdmodrice-theme');if(!t){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.setAttribute('data-theme',t)}catch(e){}})();</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="assets/style.css?v=pp1" />
+<script src="assets/site.js"></script>
+<script type="module" src="assets/search.js"></script>
+</head>
+<body class="page-full">
+
+<header class="site-header">
+  <nav class="nav" aria-label="Hlavní navigace">
+    <a class="brand" href="index.html"><span class="logo">⌂</span><span>RD Modřice<small>projekt rodiny Grmelových</small></span></a>
+    <div class="navlinks" id="navlinks">
+      <a class="navhome" href="index.html" data-ic="🏡">Přehled</a>
+      <div class="navgroup">
+        <button class="navgroup-btn" type="button" aria-expanded="false">Dům</button>
+        <div class="navmenu">
+          <a href="model.html" data-ic="🏠">3D model</a>
+          <a href="informace.html" data-ic="ℹ️">Informace o domě</a>
+          <a href="material.html" data-ic="🧱">Materiály</a>
+          <a href="dokumentace.html" data-ic="📐">Dokumentace</a>
+          <a href="vykresy.html" data-ic="🖍️">Editor výkresů</a>
+        </div>
+      </div>
+      <div class="navgroup">
+        <button class="navgroup-btn" type="button" aria-expanded="false">Stavba</button>
+        <div class="navmenu">
+          <a href="stavba.html" data-ic="🏗️">Postup stavby</a>
+          <a href="harmonogram.html" data-ic="📅">Harmonogram</a>
+          <a href="denik.html" data-ic="📒">Stavební deník</a>
+          <a href="fotky-stavby.html" data-ic="📷">Fotky ze stavby</a>
+          <a href="vady.html" data-ic="🔧">Vady a nedodělky</a>
+          <a href="pripojky.html" data-ic="🔌">Přípojky</a>
+        </div>
+      </div>
+      <div class="navgroup">
+        <button class="navgroup-btn" type="button" aria-expanded="false">Nápady</button>
+        <div class="navmenu">
+          <a href="vizualizace.html" data-ic="🖼️">Vizualizace</a>
+          <a href="inspirace.html" data-ic="💡">Inspirace</a>
+          <a href="pozadavky.html" data-ic="✏️">Požadavky na model</a>
+        </div>
+      </div>
+      <div class="navgroup">
+        <button class="navgroup-btn" type="button" aria-expanded="false">Plánování</button>
+        <div class="navmenu">
+          <a href="rozpocet.html" data-ic="💰">Rozpočet</a>
+          <a href="checklist.html" data-ic="✅">Úkoly</a>
+          <a href="poptavky.html" data-ic="📨">Poptávky</a>
+          <a href="vybery.html" data-ic="🧭">Výběry a rozhodnutí</a>
+          <a href="kontakty.html" data-ic="📇">Kontakty</a>
+          <a href="poznamky.html" data-ic="📝">Poznámky</a>
+        </div>
+      </div>
+    </div>
+    <button class="search-btn" type="button" data-search-open title="Hledat na webu (Ctrl+K)" aria-label="Hledat na webu"><span aria-hidden="true">🔍</span><span class="search-lbl">Hledat</span></button>
+    <button class="theme-btn" title="Přepnout světlý / tmavý režim" aria-label="Přepnout vzhled">🌙</button>
+    <button class="nav-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navlinks"><span aria-hidden="true">☰</span></button>
+  </nav>
+</header>
+
+<div class="content full">
+  <span class="eyebrow">Plánování</span>
+  <h1>Poptávky</h1>
+  <p class="lead">Všechno, co je na dům potřeba poptat a&nbsp;vybrat – od krovu po zahradu. U&nbsp;každé věci je kdo ji řeší,
+  do kdy ji poptat, nabídky s&nbsp;cenami a&nbsp;poznámky. Na siluetě domu uvidíte, které části se věc týká.</p>
+
+  <details class="helpbox">
+    <summary>Jak s poptávkami pracovat</summary>
+    <p><b>Stav</b> jde po řadě: k poptání → poptáno (čekáme na nabídky) → nabídky k porovnání → vybráno → objednáno → hotovo.
+    Klikem na řádek se rozbalí detail – tam se dá všechno upravit: kdo to řeší (i někdo jiný – stačí napsat jméno),
+    <b>do kdy poptat</b>, zadání, poznámky, část domu a nabídky. Tlačítko „Vybrat“ u nabídky věc označí jako vybranou.</p>
+    <p><b>Termín</b>: když není zadaný ručně, stránka ho navrhne podle začátku fáze v Harmonogramu a obvyklé dodací lhůty
+    (💡 návrh – klikem se převezme). <b>Silueta domu</b>: najetím na řádek se zvýrazní, čeho se věc týká; klik na část domu
+    vyfiltruje seznam. Přepínačem „Barvy podle stavu“ se dům obarví podle toho, jak daleko jsme s poptávkami.</p>
+    <p><b>Propojení</b>: fáze → Postup stavby, položka → Rozpočet (vybranou cenu jde jedním tlačítkem převzít jako odhad),
+    dodavatel → Kontakty (📇), „＋ Úkol“ založí úkol do Úkolů. Otevřené poptávky jsou i na Přehledu a v detailu fáze.</p>
+  </details>
+
+  <div id="status" class="statusbar">Načítám poptávky…</div>
+  <div id="sum" class="pp-sum"></div>
+
+  <div class="pp-layout">
+    <aside class="pp-side">
+      <div class="pp-house-card" id="houseCard">
+        <div class="pp-house-bar">
+          <label class="pp-switch"><input type="checkbox" id="tintToggle"> <span>🎨 Barvy podle stavu</span></label>
+          <span class="pp-zonepick" id="zoneInfo"></span>
+        </div>
+        <div class="pp-house-wrap" id="houseWrap">
+<!--HOUSE-SVG--><svg class="house" id="house" viewBox="0 0 1040 450" role="img" aria-label="Silueta domu – klikni na část domu a zobrazí se, co k ní je potřeba poptat"><g class="hz" data-z="dum"><path d="M64,232 L72,90 L488,90 L496,232 L480,232 L480,380 L80,380 L80,232 Z" class="h-outline"/><path d="M636,274 L800,160 L896,226 L902,226 L902,290 L954,290 L954,381 L646,381 L646,274 Z" class="h-outline"/></g>
+<text x="270" y="22" class="h-title" text-anchor="middle">Pohled ze zahrady</text>
+<g class="hz" data-z="zahrada"><rect x="0" y="380" width="540" height="14" class="h-grass"/><path d="M6,380 q3,-7 6,0 q3,-9 7,0" class="h-grassline"/><path d="M32,380 q3,-7 6,0 q3,-9 7,0" class="h-grassline"/><path d="M58,380 q3,-7 6,0 q3,-9 7,0" class="h-grassline"/><path d="M84,380 q3,-7 6,0 q3,-9 7,0" class="h-grassline"/><path d="M110,380 q3,-7 6,0 q3,-9 7,0" class="h-grassline"/><path d="M136,380 q3,-7 6,0 q3,-9 7,0" class="h-grassline"/><path d="M162,380 q3,-7 6,0 q3,-9 7,0" class="h-grassline"/><path d="M188,380 q3,-7 6,0 q3,-9 7,0" class="h-grassline"/><path d="M214,380 q3,-7 6,0 q3,-9 7,0" class="h-grassline"/><path d="M240,380 q3,-7 6,0 q3,-9 7,0" class="h-grassline"/><path d="M266,380 q3,-7 6,0 q3,-9 7,0" class="h-grassline"/><path d="M292,380 q3,-7 6,0 q3,-9 7,0" class="h-grassline"/><path d="M318,380 q3,-7 6,0 q3,-9 7,0" class="h-grassline"/><path d="M344,380 q3,-7 6,0 q3,-9 7,0" class="h-grassline"/><path d="M370,380 q3,-7 6,0 q3,-9 7,0" class="h-grassline"/><path d="M396,380 q3,-7 6,0 q3,-9 7,0" class="h-grassline"/><path d="M422,380 q3,-7 6,0 q3,-9 7,0" class="h-grassline"/><path d="M448,380 q3,-7 6,0 q3,-9 7,0" class="h-grassline"/><path d="M474,380 q3,-7 6,0 q3,-9 7,0" class="h-grassline"/><path d="M500,380 q3,-7 6,0 q3,-9 7,0" class="h-grassline"/><path d="M526,380 q3,-7 6,0 q3,-9 7,0" class="h-grassline"/></g>
+<g class="hz" data-z="plot"><rect x="6" y="334" width="9" height="46" class="h-fence"/><rect x="17" y="334" width="9" height="46" class="h-fence"/><rect x="28" y="334" width="9" height="46" class="h-fence"/><rect x="4" y="340" width="36" height="4" class="h-fence2"/><rect x="500" y="334" width="9" height="46" class="h-fence"/><rect x="511" y="334" width="9" height="46" class="h-fence"/><rect x="522" y="334" width="9" height="46" class="h-fence"/><rect x="498" y="340" width="36" height="4" class="h-fence2"/></g>
+<g class="hz" data-z="fasada"><rect x="80" y="226" width="400" height="154" class="h-wall"/><rect x="80" y="364" width="400" height="16" class="h-sokl"/></g>
+<g class="hz" data-z="strecha"><polygon points="64,232 496,232 488,90 72,90" class="h-roof"/><line x1="66" y1="102" x2="494" y2="102" class="h-tile"/><line x1="66.4" y1="114" x2="493.6" y2="114" class="h-tile"/><line x1="66.8" y1="126" x2="493.2" y2="126" class="h-tile"/><line x1="67.2" y1="138" x2="492.8" y2="138" class="h-tile"/><line x1="67.6" y1="150" x2="492.4" y2="150" class="h-tile"/><line x1="68" y1="162" x2="492" y2="162" class="h-tile"/><line x1="68.4" y1="174" x2="491.6" y2="174" class="h-tile"/><line x1="68.8" y1="186" x2="491.2" y2="186" class="h-tile"/><line x1="69.2" y1="198" x2="490.8" y2="198" class="h-tile"/><line x1="69.6" y1="210" x2="490.4" y2="210" class="h-tile"/><line x1="70" y1="222" x2="490" y2="222" class="h-tile"/></g>
+<g class="hz" data-z="hromosvod"><line x1="74" y1="88" x2="486" y2="88" class="h-lightning"/><line x1="476" y1="90" x2="488" y2="232" class="h-lightning"/><line x1="110" y1="88" x2="110" y2="78" class="h-lightning"/><line x1="270" y1="88" x2="270" y2="78" class="h-lightning"/><line x1="450" y1="88" x2="450" y2="78" class="h-lightning"/><line x1="74" y1="88" x2="486" y2="88" class="h-hit"/></g>
+<g class="hz" data-z="komin"><rect x="330" y="56" width="22" height="38" class="h-chimney"/><rect x="326" y="52" width="30" height="6" class="h-chimcap"/></g>
+<g class="hz" data-z="fve"><rect x="194" y="98" width="152" height="50" class="h-hitbox"/><rect x="196" y="100" width="23" height="22" class="h-pv"/><rect x="221" y="100" width="23" height="22" class="h-pv"/><rect x="246" y="100" width="23" height="22" class="h-pv"/><rect x="271" y="100" width="23" height="22" class="h-pv"/><rect x="296" y="100" width="23" height="22" class="h-pv"/><rect x="321" y="100" width="23" height="22" class="h-pv"/><rect x="196" y="124" width="23" height="22" class="h-pv"/><rect x="221" y="124" width="23" height="22" class="h-pv"/><rect x="246" y="124" width="23" height="22" class="h-pv"/><rect x="271" y="124" width="23" height="22" class="h-pv"/><rect x="296" y="124" width="23" height="22" class="h-pv"/><rect x="321" y="124" width="23" height="22" class="h-pv"/><line x1="207.5" y1="100" x2="207.5" y2="122" class="h-pvline"/><line x1="232.5" y1="100" x2="232.5" y2="122" class="h-pvline"/><line x1="257.5" y1="100" x2="257.5" y2="122" class="h-pvline"/><line x1="282.5" y1="100" x2="282.5" y2="122" class="h-pvline"/><line x1="307.5" y1="100" x2="307.5" y2="122" class="h-pvline"/><line x1="332.5" y1="100" x2="332.5" y2="122" class="h-pvline"/><line x1="207.5" y1="124" x2="207.5" y2="146" class="h-pvline"/><line x1="232.5" y1="124" x2="232.5" y2="146" class="h-pvline"/><line x1="257.5" y1="124" x2="257.5" y2="146" class="h-pvline"/><line x1="282.5" y1="124" x2="282.5" y2="146" class="h-pvline"/><line x1="307.5" y1="124" x2="307.5" y2="146" class="h-pvline"/><line x1="332.5" y1="124" x2="332.5" y2="146" class="h-pvline"/></g>
+<g class="hz" data-z="stresni_okna"><rect x="114" y="166" width="56" height="88" class="h-frame"/><rect x="119" y="171" width="46" height="78" class="h-glass"/><line x1="114" y1="232" x2="170" y2="232" class="h-frameline"/></g>
+<g class="hz" data-z="stresni_okna"><rect x="370" y="166" width="56" height="88" class="h-frame"/><rect x="375" y="171" width="46" height="78" class="h-glass"/><line x1="370" y1="232" x2="426" y2="232" class="h-frameline"/></g>
+<g class="hz" data-z="terasa"><polygon points="206,232 334,232 334,152 270,138 206,152" class="h-loggia"/><rect x="206" y="226" width="128" height="6" class="h-deck"/></g>
+<g class="hz" data-z="okna"><rect x="248" y="166" width="44" height="62" class="h-frame"/><rect x="252" y="170" width="36" height="56" class="h-glass"/></g>
+<g class="hz" data-z="zabradli"><rect x="206" y="198" width="128" height="34" class="h-rail"/><line x1="206" y1="198" x2="334" y2="198" class="h-railtop"/></g>
+<g class="hz" data-z="klempir"><rect x="62" y="229" width="436" height="7" class="h-gutter"/><rect x="86" y="236" width="6" height="128" class="h-gutter"/><rect x="468" y="236" width="6" height="128" class="h-gutter"/></g>
+<g class="hz" data-z="okna"><rect x="110" y="284" width="52" height="56" class="h-frame"/><rect x="115" y="289" width="42" height="46" class="h-glass"/><rect x="238" y="284" width="94" height="80" class="h-frame"/><rect x="243" y="289" width="42" height="75" class="h-glass"/><rect x="285" y="289" width="42" height="75" class="h-glass"/></g>
+<g class="hz" data-z="stineni"><rect x="108" y="276" width="56" height="8" class="h-blind"/><rect x="236" y="276" width="98" height="8" class="h-blind"/><line x1="117" y1="289" x2="155" y2="289" class="h-blindline"/><line x1="117" y1="293" x2="155" y2="293" class="h-blindline"/><line x1="117" y1="297" x2="155" y2="297" class="h-blindline"/></g>
+<g class="hz" data-z="vrata"><rect x="358" y="276" width="104" height="88" class="h-gate"/><line x1="360" y1="292" x2="460" y2="292" class="h-gateline"/><line x1="360" y1="308" x2="460" y2="308" class="h-gateline"/><line x1="360" y1="324" x2="460" y2="324" class="h-gateline"/><line x1="360" y1="340" x2="460" y2="340" class="h-gateline"/><line x1="360" y1="356" x2="460" y2="356" class="h-gateline"/></g>
+<g class="hz" data-z="pergola"><rect x="28" y="374" width="206" height="6" class="h-wood2"/><rect x="44" y="270" width="8" height="104" class="h-wood"/><rect x="140" y="270" width="8" height="104" class="h-wood"/><rect x="224" y="270" width="8" height="104" class="h-wood"/><rect x="26" y="262" width="212" height="10" class="h-wood"/><rect x="34" y="256" width="6" height="8" class="h-wood2"/><rect x="56" y="256" width="6" height="8" class="h-wood2"/><rect x="78" y="256" width="6" height="8" class="h-wood2"/><rect x="100" y="256" width="6" height="8" class="h-wood2"/><rect x="122" y="256" width="6" height="8" class="h-wood2"/><rect x="144" y="256" width="6" height="8" class="h-wood2"/><rect x="166" y="256" width="6" height="8" class="h-wood2"/><rect x="188" y="256" width="6" height="8" class="h-wood2"/><rect x="210" y="256" width="6" height="8" class="h-wood2"/></g>
+<text x="800" y="22" class="h-title" text-anchor="middle">Řez domem</text>
+<text x="604" y="366" class="h-small" text-anchor="middle">ulice</text><text x="1000" y="300" class="h-small" text-anchor="middle">zahrada</text>
+<rect x="556" y="380" width="484" height="70" class="h-soil"/>
+<g class="hz" data-z="zahrada"><rect x="954" y="374" width="86" height="6" class="h-grass"/></g>
+<g class="hz" data-z="vjezd"><rect x="556" y="374" width="90" height="6" class="h-paving"/><line x1="566" y1="374" x2="566" y2="380" class="h-pavline"/><line x1="578" y1="374" x2="578" y2="380" class="h-pavline"/><line x1="590" y1="374" x2="590" y2="380" class="h-pavline"/><line x1="602" y1="374" x2="602" y2="380" class="h-pavline"/><line x1="614" y1="374" x2="614" y2="380" class="h-pavline"/><line x1="626" y1="374" x2="626" y2="380" class="h-pavline"/><line x1="638" y1="374" x2="638" y2="380" class="h-pavline"/></g>
+<g class="hz" data-z="plot"><rect x="1030" y="334" width="8" height="46" class="h-fence"/></g>
+<g class="hz" data-z="pripojky"><line x1="556" y1="396" x2="646" y2="396" class="h-pipe-w"/><line x1="556" y1="403" x2="646" y2="403" class="h-pipe-g"/><line x1="556" y1="410" x2="646" y2="410" class="h-pipe-e"/><rect x="562" y="352" width="12" height="22" class="h-box"/></g>
+<g class="hz" data-z="jimka"><rect x="572" y="418" width="58" height="28" class="h-tank"/><line x1="572" y1="426" x2="630" y2="426" class="h-tankline"/></g>
+<g class="hz" data-z="retence"><rect x="978" y="404" width="54" height="34" class="h-tank2"/><line x1="992" y1="404" x2="992" y2="438" class="h-tankline"/><line x1="1005" y1="404" x2="1005" y2="438" class="h-tankline"/><line x1="1018" y1="404" x2="1018" y2="438" class="h-tankline"/></g>
+<g class="hz" data-z="zaklady"><rect x="646" y="381" width="308" height="11" class="h-concrete"/><rect x="646" y="392" width="24" height="24" class="h-concrete"/><rect x="930" y="392" width="24" height="24" class="h-concrete"/><rect x="788" y="392" width="22" height="20" class="h-concrete"/></g>
+<g class="hz" data-z="kanalizace"><path d="M733,297 V424 H630" class="h-pipe-k"/></g>
+<g class="hz" data-z="voda"><path d="M646,396 H724 V286" class="h-pipe-w"/></g>
+<g class="hz" data-z="podlahovka"><rect x="664" y="375" width="272" height="6" class="h-screed"/><path d="M666,378 q4,-3 8,0 q4,3 8,0 q4,-3 8,0 q4,3 8,0 q4,-3 8,0 q4,3 8,0 q4,-3 8,0 q4,3 8,0 q4,-3 8,0 q4,3 8,0 q4,-3 8,0 q4,3 8,0 q4,-3 8,0 q4,3 8,0 q4,-3 8,0 q4,3 8,0 q4,-3 8,0 q4,3 8,0 q4,-3 8,0 q4,3 8,0 q4,-3 8,0 q4,3 8,0 q4,-3 8,0 q4,3 8,0 q4,-3 8,0 q4,3 8,0 q4,-3 8,0 q4,3 8,0 q4,-3 8,0 q4,3 8,0 q4,-3 8,0 q4,3 8,0" class="h-heat"/><rect x="664" y="300" width="236" height="4" class="h-screed"/><path d="M666,302 q4,-2 8,0 q4,2 8,0 q4,-2 8,0 q4,2 8,0 q4,-2 8,0 q4,2 8,0 q4,-2 8,0 q4,2 8,0 q4,-2 8,0 q4,2 8,0 q4,-2 8,0 q4,2 8,0 q4,-2 8,0 q4,2 8,0 q4,-2 8,0 q4,2 8,0 q4,-2 8,0 q4,2 8,0 q4,-2 8,0 q4,2 8,0 q4,-2 8,0 q4,2 8,0 q4,-2 8,0 q4,2 8,0 q4,-2 8,0 q4,2 8,0 q4,-2 8,0 q4,2 8,0" class="h-heat"/></g>
+<g class="hz" data-z="podlahy"><rect x="664" y="372" width="272" height="3" class="h-floor"/><rect x="664" y="297" width="236" height="3" class="h-floor"/></g>
+<g class="hz" data-z="strop"><rect x="664" y="304" width="236" height="8" class="h-concrete"/><rect x="900" y="305" width="36" height="7" class="h-concrete"/></g>
+<g class="hz" data-z="zdivo"><rect x="650" y="268" width="14" height="50" class="h-brick"/><rect x="936" y="305" width="14" height="13" class="h-brick"/><rect x="760" y="312" width="6" height="18" class="h-brick"/><rect x="740" y="219.63" width="6" height="77.37" class="h-brick"/><rect x="896" y="224.528" width="6" height="72.472" class="h-brick"/></g>
+<g class="hz" data-z="fasada"><rect x="646" y="264" width="4" height="117" class="h-wall"/><rect x="950" y="305" width="4" height="76" class="h-wall"/><rect x="646" y="362" width="4" height="19" class="h-sokl"/><rect x="950" y="362" width="4" height="19" class="h-sokl"/></g>
+<g class="hz" data-z="omitky"><rect x="664" y="312" width="2" height="60" class="h-plaster"/><rect x="934" y="312" width="2" height="6" class="h-plaster"/><rect x="664" y="272.298" width="2" height="24.702" class="h-plaster"/></g>
+<g class="hz" data-z="dvere"><rect x="651" y="318" width="12" height="54" class="h-door"/><rect x="659" y="342" width="2" height="8" class="h-handle"/></g>
+<g class="hz" data-z="okna"><rect x="937" y="318" width="12" height="54" class="h-glass"/><rect x="936" y="318" width="14" height="2" class="h-frame"/><rect x="897" y="236" width="4" height="58" class="h-glass"/></g>
+<g class="hz" data-z="stineni"><rect x="950" y="311" width="8" height="7" class="h-blind"/></g>
+<g class="hz" data-z="terasa"><rect x="902" y="293" width="52" height="12" class="h-deck2"/><rect x="902" y="290" width="52" height="3" class="h-deck"/></g>
+<g class="hz" data-z="zabradli"><rect x="948" y="262" width="5" height="28" class="h-rail"/></g>
+<g class="hz" data-z="krov"><polygon points="636,273.702 664,254.298 700,229.35 740,201.63 780,173.91 800,160.05 800,169.05 780,182.91 740,210.63 700,238.35 664,263.298 636,282.702" class="h-rafter"/><polygon points="800,160.05 840,187.72 880,215.44 896,226.528 896,235.528 880,224.44 840,196.72 800,169.05" class="h-rafter"/><line x1="650" y1="264" x2="650" y2="273" class="h-rafterline"/><line x1="664" y1="254.298" x2="664" y2="263.298" class="h-rafterline"/><line x1="678" y1="244.596" x2="678" y2="253.596" class="h-rafterline"/><line x1="692" y1="234.894" x2="692" y2="243.894" class="h-rafterline"/><line x1="706" y1="225.192" x2="706" y2="234.192" class="h-rafterline"/><line x1="720" y1="215.49" x2="720" y2="224.49" class="h-rafterline"/><line x1="734" y1="205.788" x2="734" y2="214.788" class="h-rafterline"/><line x1="748" y1="196.086" x2="748" y2="205.086" class="h-rafterline"/><line x1="762" y1="186.384" x2="762" y2="195.384" class="h-rafterline"/><line x1="776" y1="176.682" x2="776" y2="185.682" class="h-rafterline"/><line x1="790" y1="166.98" x2="790" y2="175.98" class="h-rafterline"/><line x1="812" y1="168.316" x2="812" y2="177.316" class="h-rafterline"/><line x1="826" y1="178.018" x2="826" y2="187.018" class="h-rafterline"/><line x1="840" y1="187.72" x2="840" y2="196.72" class="h-rafterline"/><line x1="854" y1="197.422" x2="854" y2="206.422" class="h-rafterline"/><line x1="868" y1="207.124" x2="868" y2="216.124" class="h-rafterline"/><line x1="882" y1="216.826" x2="882" y2="225.826" class="h-rafterline"/></g>
+<g class="hz" data-z="izolace"><polygon points="664,263.298 700,238.35 740,210.63 780,182.91 800,169.05 800,178.05 780,191.91 740,219.63 700,247.35 664,272.298" class="h-insul"/><polygon points="800,169.05 840,196.72 880,224.44 896,235.528 896,244.528 880,233.44 840,205.72 800,178.05" class="h-insul"/></g>
+<g class="hz" data-z="strecha"><polygon points="636,268.702 700,224.35 760,182.77 800,155.05 800,160.05 760,187.77 700,229.35 636,273.702" class="h-roof"/><polygon points="800,155.05 850,189.65 896,221.528 896,226.528 850,194.65 800,160.05" class="h-roof"/></g>
+<g class="hz" data-z="komin"><rect x="808" y="141" width="14" height="193" class="h-chimney"/><rect x="805" y="137" width="20" height="5" class="h-chimcap"/></g>
+<g class="hz" data-z="krb"><rect x="790" y="334" width="40" height="38" class="h-stove"/><rect x="798" y="344" width="24" height="18" class="h-fire"/><path d="M804,362 q3,-12 6,-4 q2,-10 6,0 q2,-6 2,4 z" class="h-flame"/></g>
+<g class="hz" data-z="schody"><polygon points="670,372 670,365 679.5,365 679.5,358 689,358 689,351 698.5,351 698.5,344 708,344 708,337 717.5,337 717.5,330 727,330 727,323 736.5,323 736.5,316 746,316 746,309 755.5,309 755.5,372" class="h-stairs"/></g>
+<g class="hz" data-z="dvere_in"><rect x="760" y="332" width="6" height="40" class="h-door2"/></g>
+<g class="hz" data-z="elektro"><rect x="668" y="316" width="11" height="16" class="h-panel"/><path d="M673,316 V314 H930" class="h-wire"/><path d="M690,314 V304" class="h-wire"/><path d="M673,332 V360 h6" class="h-wire"/></g>
+<g class="hz" data-z="kuchyn"><rect x="868" y="352" width="46" height="20" class="h-kitchen"/><rect x="866" y="349" width="50" height="4" class="h-counter"/><rect x="878" y="356" width="10" height="6" class="h-kitchen2"/></g>
+<g class="hz" data-z="nabytek"><path d="M836,372 v-14 h4 v6 h22 v-6 h4 v14 z" class="h-sofa"/><rect x="830" y="286" width="48" height="11" class="h-bed"/><rect x="830" y="280" width="8" height="17" class="h-bed2"/></g>
+<g class="hz" data-z="svetla"><line x1="884" y1="312" x2="884" y2="324" class="h-lampcord"/><polygon points="878,330 890,330 887,324 881,324" class="h-lamp"/><line x1="902" y1="312" x2="902" y2="324" class="h-lampcord"/><polygon points="896,330 908,330 905,324 899,324" class="h-lamp"/><line x1="706" y1="243.192" x2="706" y2="262" class="h-lampcord"/><polygon points="700,268 712,268 709,262 703,262" class="h-lamp"/></g>
+<g class="hz" data-z="klima"><rect x="838" y="312" width="28" height="5" class="h-ac"/><rect x="846" y="236" width="28" height="9" class="h-ac"/><rect x="1000" y="352" width="26" height="22" class="h-acout"/><circle cx="1013" cy="363" r="7" class="h-fan"/></g>
+<g class="hz" data-z="koupelna"><path d="M672,297 v-16 h44 v16 z" class="h-bath"/><rect x="670" y="279" width="48" height="3" class="h-bathrim"/><path d="M722,297 v-10 h10 v-8 h4 v18 z" class="h-bath"/></g>
+<g class="hz" data-z="tc"><rect x="750" y="246" width="20" height="51" class="h-unit"/><rect x="753" y="252" width="14" height="4" class="h-unitline"/><rect x="962" y="348" width="34" height="26" class="h-unit"/><circle cx="979" cy="361" r="8" class="h-fan"/></g>
+<g class="hz" data-z="kotel"><rect x="774" y="258" width="18" height="26" class="h-boiler"/><rect x="779" y="264" width="8" height="6" class="h-unitline"/></g>
+<g class="hz" data-z="rekuperace"><rect x="772" y="232" width="24" height="14" class="h-recu"/><path d="M796,238 H806" class="h-duct"/><path d="M772,238 H756 V230" class="h-duct"/><path d="M680,316 H930" class="h-duct2"/></g></svg><!--/HOUSE-SVG-->
+          <div class="pp-tip" id="houseTip" hidden></div>
+        </div>
+        <div class="pp-legend" id="legend"></div>
+        <div class="pp-zonechips" id="zoneChips"></div>
+      </div>
+    </aside>
+
+    <section class="pp-main">
+      <div class="pp-tools">
+        <input type="search" id="q" class="pp-search" placeholder="Hledat (okna, Makovský, krov…)" aria-label="Hledat v poptávkách">
+        <select id="fWho" class="pp-sel" aria-label="Kdo to řeší"></select>
+        <div class="pp-view" role="group" aria-label="Zobrazení">
+          <button type="button" class="fchip" data-view="list">☰ Seznam</button>
+          <button type="button" class="fchip" data-view="board">▦ Podle stavu</button>
+        </div>
+        <button type="button" class="btn primary" id="addBtn">＋ Nová poptávka</button>
+      </div>
+      <div class="board-filter pp-states" id="fState" role="group" aria-label="Stav"></div>
+
+      <form class="board-add pp-form" id="form" autocomplete="off" hidden>
+        <div class="ba-row">
+          <label class="ba-field ba-grow">Co poptáváme *
+            <input type="text" id="nTitle" required maxlength="120" placeholder="Např. „Venkovní žaluzie“">
+          </label>
+          <label class="ba-field">Skupina
+            <select id="nGroup"></select>
+          </label>
+          <label class="ba-field">Poptat do
+            <input type="date" id="nDue">
+          </label>
+        </div>
+        <div class="ba-row">
+          <label class="ba-field">Kdo to řeší
+            <select id="nWho"></select>
+          </label>
+          <label class="ba-field" id="nWhoOtherWrap" hidden>Jméno
+            <input type="text" id="nWhoOther" maxlength="60" placeholder="Kdo?">
+          </label>
+          <label class="ba-field">Fáze stavby
+            <select id="nPhase"></select>
+          </label>
+          <label class="ba-field">Část domu
+            <select id="nZone"></select>
+          </label>
+        </div>
+        <label class="ba-field">Zadání / poznámka
+          <textarea id="nSpec" rows="2" maxlength="2000" placeholder="Co přesně chceme, rozměry, požadavky…"></textarea>
+        </label>
+        <div class="dk-form-foot">
+          <button type="button" class="btn" id="nCancel">Zrušit</button>
+          <button class="btn primary" type="submit">Přidat poptávku</button>
+        </div>
+      </form>
+
+      <div id="list"><div class="now-skel"><i></i><i></i><i></i></div></div>
+    </section>
+  </div>
+</div>
+
+<footer class="site-footer">
+  RD Modřice · Grmelovi — poptávky a výběr dodavatelů.
+</footer>
+
+<script type="module">
+import { createStore, setStatusEl, esc, uid, fold, myName, setMyName, AUTHORS, fmtDate, todayISO } from './assets/store.js';
+import { loadTimeline } from './assets/data.js';
+import { DEFAULT_CATEGORIES, fmtMoney, itemEstimateTotal } from './assets/rozpocet.js';
+import { createTaskStore } from './assets/ukoly.js';
+import { STATES, GROUPS, ZONES, WHO, SEED, whoLabel, isOpenState, phaseDeadline } from './assets/poptavky.js';
+
+const $ = id => document.getElementById(id);
+const ST = Object.fromEntries(STATES.map(s => [s.id, s]));
+const GR = Object.fromEntries(GROUPS.map(g => [g.id, g]));
+const ZN = Object.fromEntries(ZONES.map(z => [z.id, z]));
+const OSTATE = { ceka:'⏳ čeká se', prisla:'📩 přišla', zamitnuta:'✕ zamítnuta', nahrazena:'↻ nahrazena' };
+
+let items = [], phases = [], budget = [], contacts = [], tasks = [];
+let store = null, budgetStore = null, contactStore = null, taskStore = null;
+const open = new Set();                 // rozbalené řádky
+const zedOpen = new Set();              // rozbalený výběr části domu
+const sticky = new Set();               // právě upravované – nezmizí z filtru stavu, dokud se filtr nezmění
+let zoneFilter = '', hoverZones = null, pendingRender = false;
+
+/* ---------- uložené volby ---------- */
+const PREF = 'rdmodrice-poptavky-pref';
+let pref = { state:'open', who:'', view:'list', tint:false };
+try { Object.assign(pref, JSON.parse(localStorage.getItem(PREF)) || {}); } catch(e){}
+const savePref = () => { try { localStorage.setItem(PREF, JSON.stringify(pref)); } catch(e){} };
+try { (JSON.parse(localStorage.getItem(PREF + '-open')) || []).forEach(id => open.add(id)); } catch(e){}
+const saveOpen = () => { try { localStorage.setItem(PREF + '-open', JSON.stringify([...open])); } catch(e){} };
+
+/* ---------- pomocníci ---------- */
+const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch(e){ return 'odkaz'; } };
+const linkLabel = u => /notion\./.test(u) ? 'Notion' : /drive\.google|docs\.google/.test(u) ? 'Google Drive' : host(u);
+const phaseOf = it => phases.find(p => p.id === it.phase) || null;
+const budgetOf = it => budget.find(b => b.id === it.budgetItem) || null;
+const offersOf = it => Array.isArray(it.offers) ? it.offers : [];
+const chosenOf = it => offersOf(it).find(o => o.id === it.chosen) || null;
+const zonesOf = it => (Array.isArray(it.zones) ? it.zones : []).filter(z => ZN[z]);
+const notesOf = it => Array.isArray(it.notes) ? it.notes : [];
+const priced = it => offersOf(it).filter(o => o.price > 0 && o.state !== 'zamitnuta' && o.state !== 'nahrazena');
+const bestOf = it => { const p = priced(it); return p.length ? p.reduce((a, b) => (b.price < a.price ? b : a)) : null; };
+const tasksOf = it => tasks.filter(t => t.popt === it.id);
+const normUrl = u => { u = String(u || '').trim(); return u && !/^https?:\/\//i.test(u) ? 'https://' + u : u; };
+const plural = (n, a, b, c) => n === 1 ? a : n >= 2 && n <= 4 ? b : c;
+
+/* termín: ruční „poptat do“, jinak návrh podle fáze a dodací lhůty */
+function deadlines(it){
+  const p = phaseOf(it);
+  const d = phaseDeadline(p, it.lead);     // { order:'YYYY-MM-DD', ask:'YYYY-MM-DD' } | null
+  return { manual: it.due || '', suggest: d ? d.ask : '', order: d ? d.order : '' };
+}
+function dueClass(iso, st){
+  if(!iso || !(st === 'pripravit')) return '';
+  const t = todayISO();
+  if(iso < t) return 'over';
+  return iso <= new Date(Date.now() + 14 * 86400000).toLocaleDateString('sv-SE') ? 'soon' : '';
+}
+
+/* kontakty – najdi dodavatele podle firmy / jména (bez diakritiky) */
+const strip = s => fold(s).replace(/\b(s\.?\s?r\.?\s?o\.?|a\.?\s?s\.?|spol\.?|k\.?s\.?)\b/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+function contactFor(name){
+  const n = strip(name); if(n.length < 3) return null;
+  return contacts.find(c => [c.company, c.name].some(x => { const k = strip(x); return k.length >= 3 && (n.includes(k) || k.includes(n)); })) || null;
+}
+
+/* ---------- souhrn ---------- */
+function renderSum(){
+  const by = s => items.filter(it => (it.status || 'pripravit') === s).length;
+  const total = items.filter(it => it.status !== 'neresime').length || 1;
+  const over = items.filter(it => dueClass(it.due, it.status || 'pripravit') === 'over').length;
+  const asap = items.filter(it => (it.status || 'pripravit') === 'pripravit' && !it.due && deadlines(it).suggest && deadlines(it).suggest < todayISO()).length;
+  const chosenSum = items.reduce((s, it) => { const c = chosenOf(it); return s + (c && c.price > 0 ? Number(c.price) : 0); }, 0);
+  const nextIt = items.filter(it => (it.status || 'pripravit') === 'pripravit')
+    .map(it => ({ it, d: deadlines(it).manual || deadlines(it).suggest })).filter(x => x.d && x.d >= todayISO())
+    .sort((a, b) => a.d.localeCompare(b.d))[0];
+  const seg = STATES.filter(s => s.id !== 'neresime').map(s => {
+    const n = by(s.id); if(!n) return '';
+    return `<span class="pp-seg st-${s.id}" style="flex:${n}" title="${esc(s.name)}: ${n}"></span>`;
+  }).join('');
+  $('sum').innerHTML = `<div class="stats">
+      <div class="stat"><b>${by('pripravit')}</b><span>📝 k poptání</span></div>
+      <div class="stat"><b>${by('poptano')}</b><span>📨 čekáme na nabídky</span></div>
+      <div class="stat"><b>${by('nabidky')}</b><span>⚖️ nabídky k porovnání</span></div>
+      <div class="stat"><b>${by('vybrano') + by('objednano') + by('hotovo')}</b><span>✅ vybráno / objednáno</span></div>
+      <div class="stat"><b class="${over ? 'uk-over' : ''}">${over}</b><span>⏰ po termínu${asap ? ` · 💡 ${asap} poptat co nejdřív` : ''}</span></div>
+      <div class="stat"><b>${nextIt ? esc(fmtDate(nextIt.d)) : '–'}</b><span class="now-clip">${nextIt ? 'nejbližší: ' + esc(nextIt.it.title) : 'nejbližší termín'}</span></div>
+      <div class="stat"><b>${chosenSum ? esc(fmtMoney(chosenSum)) : '–'}</b><span>vybrané nabídky celkem</span></div>
+    </div>
+    <div class="pp-progress" aria-label="Rozložení podle stavu">${seg}</div>`;
+}
+
+/* ---------- filtry ---------- */
+function matches(it, ignoreState){
+  const st = it.status || 'pripravit';
+  if(!ignoreState && !sticky.has(it.id)){
+    if(pref.state === 'open' && !isOpenState(st)) return false;
+    if(pref.state !== 'open' && pref.state !== 'all' && st !== pref.state) return false;
+  }
+  if(pref.who){
+    const w = it.who || '';
+    if(pref.who === '-' ? w : pref.who === '*' ? (!w || WHO.some(x => x.id === w)) : !(w === pref.who || (w === 'oba' && (pref.who === 'Vladimír' || pref.who === 'Lucka')))) return false;
+  }
+  if(zoneFilter && !zonesOf(it).includes(zoneFilter)) return false;
+  const q = fold($('q').value.trim());
+  if(q){
+    const hay = fold([it.title, it.spec, whoLabel(it.who), (GR[it.group] || {}).name, ...zonesOf(it).map(z => ZN[z].name),
+      ...offersOf(it).map(o => [o.supplier, o.name, o.note].join(' ')), ...notesOf(it).map(n => n.text)].join(' '));
+    if(!q.split(/\s+/).every(w => hay.includes(w))) return false;
+  }
+  return true;
+}
+function renderFilters(){
+  const n = f => items.filter(it => matches({ ...it }, true) && (f === 'all' || (f === 'open' ? isOpenState(it.status || 'pripravit') : (it.status || 'pripravit') === f))).length;
+  const chips = [['open', '🔥 Rozpracované'], ...STATES.map(s => [s.id, s.icon + ' ' + s.name]), ['all', 'Vše']];
+  $('fState').innerHTML = chips.map(([v, l]) =>
+    `<button type="button" class="fchip${pref.state === v ? ' on' : ''}" data-f="${v}">${esc(l)} <b>${n(v)}</b></button>`).join('');
+  const whoOpts = [['', '👥 Kdokoli'], ...WHO.map(w => [w.id, w.icon + ' ' + w.name]), ['*', '✍️ Někdo jiný'], ['-', '— nepřiřazeno —']];
+  $('fWho').innerHTML = whoOpts.map(([v, l]) => `<option value="${esc(v)}"${pref.who === v ? ' selected' : ''}>${esc(l)}</option>`).join('');
+  document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === pref.view));
+}
+
+/* ---------- řádek / detail ---------- */
+function whoChip(w){
+  if(!w) return '';
+  const p = WHO.find(x => x.id === w);
+  return `<span class="uk-chip pp-who">${p ? p.icon : '✍️'} ${esc(whoLabel(w))}</span>`;
+}
+function dueChip(it){
+  const st = it.status || 'pripravit', d = deadlines(it);
+  const out = [];
+  if(st === 'pripravit'){
+    if(d.manual){
+      const cls = dueClass(d.manual, st);
+      out.push(`<span class="uk-chip uk-due ${cls}" title="Poptat do (zadáno ručně)">📅 ${cls === 'over' ? 'poptat – po termínu · ' : 'poptat do '}${esc(fmtDate(d.manual))}</span>`);
+    } else if(d.suggest){
+      const late = d.suggest < todayISO();
+      out.push(`<span class="uk-chip uk-due${late ? ' soon' : ''}" title="Návrh podle začátku fáze v harmonogramu a dodací lhůty – v detailu jde převzít">💡 ${
+        late ? 'poptat co nejdřív' : 'poptat do ' + esc(fmtDate(d.suggest))}</span>`);
+    }
+  }
+  if(d.order && ['poptano', 'nabidky', 'vybrano'].includes(st)){
+    const late = d.order < todayISO();
+    out.push(`<span class="uk-chip${late ? ' uk-due soon' : ''}" title="Podle začátku fáze a dodací lhůty">📦 objednat ${late ? 'co nejdřív' : 'do ' + esc(fmtDate(d.order))}</span>`);
+  }
+  return out.join('');
+}
+function rowHTML(it){
+  const st = ST[it.status || 'pripravit'] || ST.pripravit, p = phaseOf(it), ch = chosenOf(it), best = bestOf(it);
+  const offs = offersOf(it), waiting = offs.filter(o => o.state === 'ceka').length, nt = notesOf(it).length;
+  const isOpen = open.has(it.id);
+  const zIcons = zonesOf(it).slice(0, 3).map(z => ZN[z].icon).join('');
+  return `<article class="pp-item st-${st.id}${isOpen ? ' open' : ''}" data-id="${esc(it.id)}">
+    <div class="pp-row" data-toggle="${esc(it.id)}" tabindex="0" role="button" aria-expanded="${isOpen}">
+      <span class="pp-dot st-${st.id}" title="${esc(st.name)}">${st.icon}</span>
+      <div class="pp-row-main">
+        <div class="pp-row-title"><b>${esc(it.title)}</b>${zIcons ? `<span class="pp-zic" aria-hidden="true">${zIcons}</span>` : ''}</div>
+        <div class="uk-meta">
+          <span class="uk-chip pp-st st-${st.id}">${esc(st.name)}</span>
+          ${whoChip(it.who)}
+          ${dueChip(it)}
+          ${p ? `<span class="uk-chip">🏗️ ${esc(p.name)}</span>` : ''}
+          ${ch ? `<span class="uk-chip pp-chosen">✅ ${esc(ch.supplier || ch.name)}${ch.price ? ' · ' + esc(fmtMoney(ch.price)) : ''}</span>`
+            : offs.length ? `<span class="uk-chip">📩 ${offs.length} ${plural(offs.length, 'nabídka', 'nabídky', 'nabídek')}${best ? ' · od ' + esc(fmtMoney(best.price)) : ''}${waiting ? ` · ⏳ ${waiting}` : ''}</span>` : ''}
+          ${nt ? `<span class="uk-chip">💬 ${nt}</span>` : ''}
+        </div>
+      </div>
+      <span class="pp-caret" aria-hidden="true">▾</span>
+    </div>
+    ${isOpen ? detailHTML(it) : ''}
+  </article>`;
+}
+const opt = (v, l, sel) => `<option value="${esc(v)}"${v === sel ? ' selected' : ''}>${esc(l)}</option>`;
+function whoSelect(id, val){
+  const custom = val && !WHO.some(w => w.id === val);
+  return `<select class="pp-in" data-f="who" data-id="${esc(id)}">${opt('', '— nikdo —', val || '')}${
+    WHO.map(w => opt(w.id, w.icon + ' ' + w.name, val)).join('')}${opt('__other', '✍️ Někdo jiný…', custom ? '__other' : '')}</select>${
+    `<input type="text" class="pp-in pp-whoother" data-f="whoOther" data-id="${esc(id)}" placeholder="Jméno – kdo?" maxlength="60" value="${custom ? esc(val) : ''}"${custom ? '' : ' hidden'}>`}`;
+}
+function budgetSelect(it){
+  const cats = DEFAULT_CATEGORIES.map(c => {
+    const list = budget.filter(b => b.category === c.id).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    return list.length ? `<optgroup label="${esc(c.icon + ' ' + c.name)}">${list.map(b => opt(b.id, b.name, it.budgetItem)).join('')}</optgroup>` : '';
+  }).join('');
+  return `<select class="pp-in" data-f="budgetItem" data-id="${esc(it.id)}">${opt('', '— nenavázáno —', it.budgetItem || '')}${cats}</select>`;
+}
+function offersHTML(it){
+  const offs = offersOf(it);
+  const best = bestOf(it);
+  const rows = offs.map(o => {
+    const chosen = it.chosen === o.id, c = contactFor(o.supplier);
+    return `<div class="pp-off${chosen ? ' chosen' : ''} os-${esc(o.state || 'prisla')}">
+      <button type="button" class="vb-pick" data-pick="${esc(it.id)}" data-off="${esc(o.id)}" aria-pressed="${chosen}">${chosen ? '✓ Vybráno' : 'Vybrat'}</button>
+      <div class="pp-off-main">
+        <div><b>${esc(o.supplier || 'Dodavatel?')}</b>${o.name ? ` <span class="pp-off-name">${esc(o.name)}</span>` : ''}</div>
+        <div class="pp-off-meta">
+          ${o.price ? `<span class="vb-price">${esc(fmtMoney(o.price))}</span>` : '<span class="dk-muted">bez ceny</span>'}
+          ${best && best.id === o.id && priced(it).length > 1 ? '<span class="chip ok">nejlevnější</span>' : ''}
+          ${o.date ? `<span>📩 ${esc(fmtDate(o.date))}</span>` : ''}
+          ${o.valid ? `<span class="${o.valid < todayISO() ? 'uk-over' : ''}">platí do ${esc(fmtDate(o.valid))}</span>` : ''}
+          ${o.link ? `<a href="${esc(o.link)}" target="_blank" rel="noopener">🔗 ${esc(linkLabel(o.link))}</a>` : ''}
+          ${c ? `<a href="kontakty.html?q=${encodeURIComponent(c.company || c.name)}" title="V kontaktech">📇 kontakt</a>${c.phone ? ` <a href="tel:${esc(String(c.phone).replace(/\s/g, ''))}">📞 ${esc(c.phone)}</a>` : ''}`
+            : o.supplier ? `<button type="button" class="pp-link" data-addcontact="${esc(it.id)}" data-off="${esc(o.id)}" title="Přidat dodavatele do Kontaktů">📇＋ do kontaktů</button>` : ''}
+        </div>
+        ${o.note ? `<div class="vb-var-note">${esc(o.note)}</div>` : ''}
+      </div>
+      <select class="pp-in pp-ostate" data-ostate="${esc(it.id)}" data-off="${esc(o.id)}" aria-label="Stav nabídky">${
+        Object.entries(OSTATE).map(([k, l]) => opt(k, l, o.state || 'prisla')).join('')}</select>
+      <button type="button" class="kt-ic" data-editoff="${esc(it.id)}" data-off="${esc(o.id)}" title="Upravit nabídku" aria-label="Upravit nabídku">✎</button>
+      <button type="button" class="kt-ic" data-deloff="${esc(it.id)}" data-off="${esc(o.id)}" title="Odebrat nabídku" aria-label="Odebrat nabídku">✕</button>
+    </div>`;
+  }).join('');
+  return `<div class="pp-offs">${rows || '<p class="dk-muted pp-empty">Zatím žádná nabídka. Až přijde (nebo když poptáte), zapište ji níže – i bez ceny jako „čeká se“.</p>'}
+    <div class="pp-addoff" data-addoff="${esc(it.id)}">
+      <input type="text" data-k="supplier" placeholder="+ Dodavatel / firma" maxlength="100" aria-label="Dodavatel">
+      <input type="text" data-k="name" placeholder="Co nabízí / varianta" maxlength="160" aria-label="Varianta">
+      <input type="number" data-k="price" placeholder="Cena s DPH" min="0" step="1" aria-label="Cena s DPH">
+      <input type="date" data-k="date" aria-label="Datum nabídky" title="Datum nabídky">
+      <input type="date" data-k="valid" aria-label="Platnost do" title="Platnost do">
+      <input type="url" data-k="link" placeholder="Odkaz" aria-label="Odkaz">
+      <input type="text" data-k="note" placeholder="Poznámka" maxlength="300" aria-label="Poznámka">
+      <select data-k="state" aria-label="Stav nabídky">${Object.entries(OSTATE).map(([k, l]) => opt(k, l, 'prisla')).join('')}</select>
+      <button type="button" class="btn" data-saveoff="${esc(it.id)}">Přidat nabídku</button>
+    </div></div>`;
+}
+function budgetBox(it){
+  const b = budgetOf(it); if(!b) return '';
+  const est = itemEstimateTotal(b), ch = chosenOf(it), best = bestOf(it), ref = ch || best;
+  const diff = ref && ref.price && est ? ref.price - est : null;
+  return `<div class="pp-budget">
+    <a href="rozpocet.html?q=${encodeURIComponent(b.name)}">💰 ${esc(b.name)}</a>
+    <span>odhad v rozpočtu <b>${est ? esc(fmtMoney(est)) : '–'}</b></span>
+    ${ref && ref.price ? `<span>${ch ? 'vybraná' : 'nejlevnější'} nabídka <b>${esc(fmtMoney(ref.price))}</b>${
+      diff != null && Math.abs(diff) >= 1 ? ` <span class="${diff > 0 ? 'uk-over' : 'pp-good'}">(${diff > 0 ? '+' : '−'}${esc(fmtMoney(Math.abs(diff)))})</span>` : ''}</span>` : ''}
+    ${ch && ch.price && Math.round(ch.price) !== Math.round(est || 0)
+      ? `<button type="button" class="btn pp-small" data-tobudget="${esc(it.id)}" title="Nastaví v rozpočtu odhad položky podle vybrané nabídky">↧ Převzít do rozpočtu</button>` : ''}
+  </div>`;
+}
+function notesHTML(it){
+  const list = notesOf(it).slice().sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  return `<div class="pp-notes">
+    ${list.map(n => `<div class="pp-note"><div class="pp-note-h"><b>${esc(n.by || 'někdo')}</b> · ${esc(new Date(n.ts).toLocaleDateString('cs-CZ'))}
+      <button type="button" class="kt-ic" data-delnote="${esc(it.id)}" data-note="${esc(n.id)}" title="Smazat poznámku" aria-label="Smazat poznámku">✕</button></div>
+      <div class="pp-note-t">${esc(n.text)}</div></div>`).join('')}
+    <div class="pp-addnote" data-addnote="${esc(it.id)}">
+      <textarea rows="1" maxlength="2000" placeholder="Napsat poznámku (co kdo řekl, na co nezapomenout…)" aria-label="Nová poznámka"></textarea>
+      <button type="button" class="btn" data-savenote="${esc(it.id)}">Přidat</button>
+    </div>
+  </div>`;
+}
+function tasksHTML(it){
+  const list = tasksOf(it);
+  return `${list.length ? `<ul class="pp-tasks">${list.map(t => `<li class="${t.done ? 'done' : ''}">
+      <label><input type="checkbox" data-task="${esc(t.id)}"${t.done ? ' checked' : ''}> ${esc(t.text)}</label>${
+      t.who || t.due ? ` <small class="dk-muted">${[t.who, t.due ? fmtDate(t.due) : ''].filter(Boolean).map(esc).join(' · ')}</small>` : ''}</li>`).join('')}</ul>` : ''}
+    <button type="button" class="btn pp-small" data-addtask="${esc(it.id)}">＋ Úkol do Úkolů</button>`;
+}
+function detailHTML(it){
+  const d = deadlines(it), p = phaseOf(it);
+  const zs = zonesOf(it);
+  return `<div class="pp-detail">
+    <div class="pp-fields">
+      <label>Stav<select class="pp-in pp-stsel st-${esc(it.status || 'pripravit')}" data-f="status" data-id="${esc(it.id)}">${
+        STATES.map(s => opt(s.id, s.icon + ' ' + s.name, it.status || 'pripravit')).join('')}</select></label>
+      <label>Kdo to řeší<span class="pp-who-in">${whoSelect(it.id, it.who || '')}</span></label>
+      <label>Poptat do<input type="date" class="pp-in" data-f="due" data-id="${esc(it.id)}" value="${esc(it.due || '')}">
+        ${!it.due && d.suggest ? `<button type="button" class="pp-link" data-usedue="${esc(it.id)}" data-v="${esc(d.suggest)}">💡 návrh ${esc(fmtDate(d.suggest, { year:true }))}</button>` : ''}</label>
+      <label>Fáze stavby<select class="pp-in" data-f="phase" data-id="${esc(it.id)}">${opt('', '— bez fáze —', it.phase || '')}${
+        phases.map(x => opt(x.id, x.name, it.phase)).join('')}</select>
+        ${p ? `<a class="pp-link" href="stavba.html#faze=${encodeURIComponent(p.id)}">🏗️ detail fáze →</a>` : ''}</label>
+      <label>Dodací lhůta (týdny)<input type="number" class="pp-in pp-num" min="0" max="52" step="1" data-f="lead" data-id="${esc(it.id)}" value="${esc(it.lead ?? '')}">
+        ${d.order ? `<small class="dk-muted">objednat do ${esc(fmtDate(d.order, { year:true }))}</small>` : ''}</label>
+      <label>Skupina<select class="pp-in" data-f="group" data-id="${esc(it.id)}">${GROUPS.map(g => opt(g.id, g.icon + ' ' + g.name, it.group)).join('')}</select></label>
+      <label>Položka rozpočtu${budgetSelect(it)}</label>
+      <label>Podklady / odkaz<input type="url" class="pp-in" data-f="link" data-id="${esc(it.id)}" value="${esc(it.link || '')}" placeholder="Notion, Drive, e-mail…">
+        ${it.link ? `<a class="pp-link" href="${esc(it.link)}" target="_blank" rel="noopener">🔗 otevřít (${esc(linkLabel(it.link))})</a>` : ''}</label>
+    </div>
+    <label class="pp-spec">Zadání – co přesně poptáváme
+      <textarea class="pp-in" data-f="spec" data-id="${esc(it.id)}" rows="3" maxlength="4000" placeholder="Rozměry, počty, požadavky, co nezapomenout…">${esc(it.spec || '')}</textarea></label>
+    <details class="pp-zones-ed" data-zed="${esc(it.id)}"${zedOpen.has(it.id) ? ' open' : ''}>
+      <summary><span class="pp-h">🏠 Část domu</span> ${zs.length ? zs.map(z => `<span class="uk-chip">${ZN[z].icon} ${esc(ZN[z].name)}</span>`).join('') : '<span class="dk-muted">nevybráno</span>'}
+        <span class="pp-link">✎ změnit</span></summary>
+      <div class="pp-zones-all">${ZONES.map(z => `<button type="button" class="fchip${zs.includes(z.id) ? ' on' : ''}" data-zonetoggle="${esc(it.id)}" data-z="${z.id}">${z.icon} ${esc(z.name)}</button>`).join('')}</div>
+    </details>
+    <h4 class="pp-h">📩 Nabídky</h4>
+    ${offersHTML(it)}
+    ${budgetBox(it)}
+    <div class="pp-two">
+      <div><h4 class="pp-h">💬 Poznámky</h4>${notesHTML(it)}</div>
+      <div><h4 class="pp-h">✅ Úkoly</h4>${tasksHTML(it)}</div>
+    </div>
+    <div class="pp-foot">
+      <span class="dk-muted">${it.createdBy ? 'Založil(a) ' + esc(it.createdBy) + ' · ' : ''}${it.ts ? esc(new Date(it.ts).toLocaleDateString('cs-CZ')) : ''}</span>
+      <span class="kt-sp"></span>
+      <button type="button" class="btn pp-small pp-danger" data-del="${esc(it.id)}">🗑 Smazat poptávku</button>
+    </div>
+  </div>`;
+}
+
+/* ---------- seznam / nástěnka ---------- */
+const stOrder = Object.fromEntries(STATES.map((s, i) => [s.id, i]));
+const sortKey = it => { const d = deadlines(it); return d.manual || d.suggest || d.order || '9999'; };
+function sorted(list){
+  return list.slice().sort((a, b) => (stOrder[a.status || 'pripravit'] - stOrder[b.status || 'pripravit'])
+    || sortKey(a).localeCompare(sortKey(b)) || (a.order || 0) - (b.order || 0));
+}
+function renderList(){
+  const list = items.filter(it => matches(it));
+  let html = '';
+  if(!list.length){
+    html = `<div class="board-empty"><span class="be-ic">📨</span><p>${items.length
+      ? 'Tomuhle filtru nic neodpovídá.' + (zoneFilter ? ' <button type="button" class="pp-link" data-clearzone>Zrušit výběr části domu</button>' : '')
+      : 'Zatím tu nic není – přidejte první poptávku.'}</p></div>`;
+  } else if(pref.view === 'board'){
+    const cols = STATES.filter(s => pref.state === 'all' || pref.state === 'open' ? (pref.state === 'all' || isOpenState(s.id)) : s.id === pref.state);
+    html = `<div class="pp-board">${cols.map(s => {
+      const inCol = sorted(list.filter(it => (it.status || 'pripravit') === s.id));
+      return `<div class="pp-col st-${s.id}"><h3>${s.icon} ${esc(s.name)} <span>${inCol.length}</span></h3>
+        ${inCol.map(it => { const ch = chosenOf(it), best = bestOf(it);
+          return `<button type="button" class="pp-card" data-goto="${esc(it.id)}" data-id="${esc(it.id)}">
+          <b>${esc(it.title)}</b>
+          <span class="uk-meta">${whoChip(it.who)}${dueChip(it)}${ch ? `<span class="uk-chip pp-chosen">✅ ${esc(ch.supplier || '')}</span>`
+            : best ? `<span class="uk-chip">od ${esc(fmtMoney(best.price))}</span>` : ''}</span></button>`; }).join('') || '<p class="dk-muted">—</p>'}
+      </div>`;
+    }).join('')}</div>`;
+  } else {
+    html = GROUPS.map(g => {
+      const inG = sorted(list.filter(it => (it.group || 'ostatni') === g.id));
+      if(!inG.length) return '';
+      const done = items.filter(it => (it.group || 'ostatni') === g.id && !isOpenState(it.status || 'pripravit')).length;
+      const all = items.filter(it => (it.group || 'ostatni') === g.id).length;
+      return `<section class="pp-group"><h2>${g.icon} ${esc(g.name)} <span class="pp-gcount">${done}/${all} vyřešeno</span></h2>${inG.map(rowHTML).join('')}</section>`;
+    }).join('');
+  }
+  // rozepsané přidávání nabídky / poznámky přežije překreslení
+  const keep = {};
+  $('list').querySelectorAll('.pp-addoff, .pp-addnote').forEach(el => {
+    const k = (el.dataset.addoff ? 'o:' + el.dataset.addoff : 'n:' + el.dataset.addnote);
+    const vals = [...el.querySelectorAll('input, textarea, select')].map(i => i.value);
+    if(vals.some((v, i) => v && !(el.querySelectorAll('input, textarea, select')[i].tagName === 'SELECT'))) keep[k] = vals;
+  });
+  $('list').innerHTML = html;
+  Object.entries(keep).forEach(([k, vals]) => {
+    const [t, id] = [k.slice(0, 1), k.slice(2)];
+    const el = $('list').querySelector(t === 'o' ? `.pp-addoff[data-addoff="${CSS.escape(id)}"]` : `.pp-addnote[data-addnote="${CSS.escape(id)}"]`);
+    if(el) el.querySelectorAll('input, textarea, select').forEach((i, n) => { i.value = vals[n] || i.value; });
+  });
+}
+
+/* ---------- silueta domu ---------- */
+const house = () => $('house');
+function zoneState(zid){
+  // „nejméně hotový“ stav ze všech poptávek, které se části týkají
+  const its = items.filter(it => zonesOf(it).includes(zid) && it.status !== 'neresime');
+  if(!its.length) return null;
+  return its.map(it => it.status || 'pripravit').sort((a, b) => stOrder[a] - stOrder[b])[0];
+}
+function renderHouse(){
+  const svg = house(); if(!svg) return;
+  svg.classList.toggle('tint', !!pref.tint);
+  $('tintToggle').checked = !!pref.tint;
+  const hl = new Set(hoverZones || (zoneFilter ? [zoneFilter] : []));
+  svg.classList.toggle('focus', hl.size > 0);
+  svg.querySelectorAll('.hz').forEach(g => {
+    const z = g.dataset.z, s = zoneState(z);
+    g.dataset.st = s || 'none';
+    g.classList.toggle('hl', hl.has(z));
+  });
+  $('legend').innerHTML = pref.tint ? STATES.filter(s => s.id !== 'neresime').map(s =>
+    `<span class="pp-leg st-${s.id}"><i></i>${esc(s.name)}</span>`).join('') + '<span class="pp-leg st-none"><i></i>bez poptávky</span>' : '';
+  $('zoneInfo').innerHTML = zoneFilter ? `<span class="uk-chip on">${ZN[zoneFilter].icon} ${esc(ZN[zoneFilter].name)}
+    <button type="button" data-clearzone aria-label="Zrušit výběr části domu">✕</button></span>` : '<span class="dk-muted">Klikni na část domu</span>';
+  // čipy zón (i pro to, co na obrázku není moc vidět)
+  const used = ZONES.filter(z => items.some(it => zonesOf(it).includes(z.id)));
+  $('zoneChips').innerHTML = used.map(z => {
+    const n = items.filter(it => zonesOf(it).includes(z.id) && isOpenState(it.status || 'pripravit')).length;
+    return `<button type="button" class="fchip${zoneFilter === z.id ? ' on' : ''}" data-zone="${z.id}">${z.icon} ${esc(z.name)}${n ? ` <b>${n}</b>` : ''}</button>`;
+  }).join('');
+}
+function setHover(zs){ hoverZones = zs && zs.length ? zs : null; renderHouse(); }
+function setZone(z){
+  zoneFilter = zoneFilter === z ? '' : z;
+  render();
+  if(zoneFilter && innerWidth < 1100) $('list').scrollIntoView({ behavior:'smooth', block:'start' });
+}
+
+/* tooltip nad domem */
+const tip = $('houseTip');
+function showTip(g, ev){
+  const z = g.dataset.z, zz = ZN[z]; if(!zz){ tip.hidden = true; return; }
+  const its = items.filter(it => zonesOf(it).includes(z));
+  const lines = its.slice(0, 5).map(it => `<li><span>${(ST[it.status || 'pripravit'] || ST.pripravit).icon}</span> ${esc(it.title)}</li>`).join('');
+  tip.innerHTML = `<b>${zz.icon} ${esc(zz.name)}</b>${its.length ? `<ul>${lines}</ul>${its.length > 5 ? `<small>+ ${its.length - 5} další</small>` : ''}` : '<small>zatím žádná poptávka</small>'}`;
+  tip.hidden = false;
+  const wrap = $('houseWrap').getBoundingClientRect(), tr = tip.getBoundingClientRect();
+  let x = ev.clientX - wrap.left + 14, y = ev.clientY - wrap.top + 14;
+  if(x + tr.width > wrap.width) x = Math.max(4, ev.clientX - wrap.left - tr.width - 14);
+  if(y + tr.height > wrap.height) y = Math.max(4, ev.clientY - wrap.top - tr.height - 10);
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+
+/* ---------- celé překreslení ---------- */
+function render(){
+  const a = document.activeElement;
+  if(a && $('list').contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox'){ pendingRender = true; renderSum(); renderHouse(); return; }
+  pendingRender = false;
+  renderSum(); renderFilters(); renderList(); renderHouse();
+}
+$('list').addEventListener('focusout', () => setTimeout(() => {
+  if(pendingRender && !($('list').contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))) render();
+}, 120));
+
+/* ---------- ukládání ---------- */
+const save = (id, patch) => (sticky.add(id), store.update(id, patch)).catch(err => { console.error(err); alert('Uložení se nepodařilo.'); });
+const itemById = id => items.find(x => x.id === id);
+
+function setField(id, f, val){
+  const it = itemById(id); if(!it) return;
+  if(f === 'lead') val = val === '' ? null : Math.max(0, Number(val));
+  if(f === 'link') val = normUrl(val);
+  if(f === 'due' || f === 'phase' || f === 'budgetItem') val = val || null;
+  if(f === 'spec' || f === 'link') val = String(val).trim();
+  if((it[f] ?? null) === (val ?? null) || (it[f] || '') === val) return;
+  const patch = { [f]: val };
+  if(f === 'status' && val === 'poptano' && !it.askedAt) patch.askedAt = Date.now();
+  save(id, patch);
+}
+
+/* ---------- formulář nové poptávky ---------- */
+function fillForm(){
+  $('nGroup').innerHTML = GROUPS.map(g => opt(g.id, g.icon + ' ' + g.name, 'ostatni')).join('');
+  const me = myName();
+  $('nWho').innerHTML = opt('', '— nikdo —', '') + WHO.map(w => opt(w.id, w.icon + ' ' + w.name, me === w.id ? me : '')).join('') + opt('__other', '✍️ Někdo jiný…', '');
+  $('nPhase').innerHTML = opt('', '— bez fáze —', '') + phases.map(p => opt(p.id, p.name, '')).join('');
+  $('nZone').innerHTML = opt('', '— vyberu později —', zoneFilter) + ZONES.map(z => opt(z.id, z.icon + ' ' + z.name, zoneFilter)).join('');
+}
+$('nWho').addEventListener('change', () => { $('nWhoOtherWrap').hidden = $('nWho').value !== '__other'; });
+$('addBtn').addEventListener('click', () => { fillForm(); $('form').hidden = false; $('addBtn').hidden = true; $('nTitle').focus(); });
+const closeForm = () => { $('form').hidden = true; $('form').reset(); $('nWhoOtherWrap').hidden = true; $('addBtn').hidden = false; };
+$('nCancel').addEventListener('click', closeForm);
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const title = $('nTitle').value.trim(); if(!title) return;
+  let who = $('nWho').value; if(who === '__other') who = $('nWhoOther').value.trim();
+  const data = { title, group:$('nGroup').value, due:$('nDue').value || null, who, phase:$('nPhase').value || null,
+    zones: $('nZone').value ? [$('nZone').value] : [], spec:$('nSpec').value.trim(), status:'pripravit',
+    offers:[], chosen:null, notes:[], lead:null, budgetItem:null, link:'', createdBy: myName(), order: Date.now() };
+  try {
+    const r = await store.add(data);
+    closeForm();
+    if(r && r.id){ open.add(r.id); sticky.add(r.id); saveOpen(); render(); }
+      } catch(err){ console.error(err); alert('Uložení se nepodařilo.'); }
+});
+
+/* ---------- události ---------- */
+$('q').addEventListener('input', () => { renderFilters(); renderList(); });
+$('fWho').addEventListener('change', () => { pref.who = $('fWho').value; savePref(); render(); });
+$('fState').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if(!b) return; pref.state = b.dataset.f; sticky.clear(); savePref(); render(); });
+document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => { pref.view = b.dataset.view; savePref(); render(); }));
+$('tintToggle').addEventListener('change', () => { pref.tint = $('tintToggle').checked; savePref(); renderHouse(); });
+
+$('houseWrap').addEventListener('mousemove', e => {
+  const g = e.target.closest('.hz'); if(!g){ tip.hidden = true; return; }
+  showTip(g, e);
+});
+$('houseWrap').addEventListener('mouseleave', () => { tip.hidden = true; });
+$('houseWrap').addEventListener('click', e => { const g = e.target.closest('.hz'); if(g && g.dataset.z !== 'dum') setZone(g.dataset.z); });
+document.addEventListener('click', e => {
+  if(e.target.closest('[data-clearzone]')){ zoneFilter = ''; render(); return; }
+  const zb = e.target.closest('[data-zone]'); if(zb){ setZone(zb.dataset.zone); }
+});
+
+// najetí na řádek → zvýraznění na domě
+$('list').addEventListener('mouseover', e => {
+  const art = e.target.closest('[data-id]'); if(!art) return;
+  const it = itemById(art.dataset.id); if(!it) return;
+  const zs = zonesOf(it); if(String(hoverZones) !== String(zs)) setHover(zs);
+});
+$('list').addEventListener('mouseleave', () => setHover(null));
+$('list').addEventListener('toggle', e => {
+  const d = e.target.closest && e.target.closest('[data-zed]'); if(!d) return;
+  if(d.open) zedOpen.add(d.dataset.zed); else zedOpen.delete(d.dataset.zed);
+}, true);
+
+function toggleRow(id){
+  if(open.has(id)) open.delete(id); else open.add(id);
+  saveOpen(); renderList();
+}
+$('list').addEventListener('keydown', e => {
+  const r = e.target.closest('[data-toggle]');
+  if(r && (e.key === 'Enter' || e.key === ' ') && e.target === r){ e.preventDefault(); toggleRow(r.dataset.toggle); return; }
+  if(e.key === 'Enter' && e.target.closest('.pp-addoff') && e.target.tagName === 'INPUT'){ e.preventDefault(); addOffer(e.target.closest('.pp-addoff').dataset.addoff); }
+  if(e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.closest('.pp-addnote')){ e.preventDefault(); addNote(e.target.closest('.pp-addnote').dataset.addnote); }
+});
+
+$('list').addEventListener('click', async e => {
+  const t = e.target;
+  const tg = t.closest('[data-toggle]');
+  if(tg && !t.closest('a, button, select, input')){ toggleRow(tg.dataset.toggle); return; }
+  const go = t.closest('[data-goto]');
+  if(go){ pref.view = 'list'; savePref(); open.add(go.dataset.goto); saveOpen(); render();
+    const el = $('list').querySelector(`.pp-item[data-id="${CSS.escape(go.dataset.goto)}"]`); if(el) el.scrollIntoView({ behavior:'smooth', block:'center' }); return; }
+  const pk = t.closest('[data-pick]');
+  if(pk){
+    const it = itemById(pk.dataset.pick); if(!it) return;
+    if(it.chosen === pk.dataset.off) save(it.id, { chosen:null, decidedBy:null, decidedAt:null, status: offersOf(it).length ? 'nabidky' : 'poptano' });
+    else save(it.id, { chosen:pk.dataset.off, decidedBy:myName(), decidedAt:Date.now(),
+      status: ['objednano', 'hotovo'].includes(it.status) ? it.status : 'vybrano' });
+    return;
+  }
+  const dof = t.closest('[data-deloff]');
+  if(dof){
+    const it = itemById(dof.dataset.deloff); const o = it && offersOf(it).find(x => x.id === dof.dataset.off);
+    if(!o || !confirm(`Odebrat nabídku „${o.supplier || o.name}“?`)) return;
+    const patch = { offers: offersOf(it).filter(x => x.id !== o.id) };
+    if(it.chosen === o.id) Object.assign(patch, { chosen:null, decidedBy:null, decidedAt:null });
+    save(it.id, patch); return;
+  }
+  const eof = t.closest('[data-editoff]');
+  if(eof){
+    const it = itemById(eof.dataset.editoff); const o = it && offersOf(it).find(x => x.id === eof.dataset.off); if(!o) return;
+    const supplier = prompt('Dodavatel / firma:', o.supplier || ''); if(supplier == null) return;
+    const name = prompt('Co nabízí / varianta:', o.name || ''); if(name == null) return;
+    const price = prompt('Cena s DPH (Kč, prázdné = bez ceny):', o.price || ''); if(price == null) return;
+    const valid = prompt('Platnost do (RRRR-MM-DD, prázdné = neuvedeno):', o.valid || ''); if(valid == null) return;
+    const link = prompt('Odkaz:', o.link || ''); if(link == null) return;
+    const note = prompt('Poznámka:', o.note || ''); if(note == null) return;
+    const p = String(price).replace(/\s/g, '').replace(',', '.');
+    save(it.id, { offers: offersOf(it).map(x => x.id === o.id ? { ...x, supplier:supplier.trim(), name:name.trim(),
+      price: p === '' || !isFinite(Number(p)) ? null : Number(p), valid: /^\d{4}-\d{2}-\d{2}$/.test(valid.trim()) ? valid.trim() : '',
+      link: normUrl(link), note: note.trim() } : x) });
+    return;
+  }
+  const so = t.closest('[data-saveoff]'); if(so){ addOffer(so.dataset.saveoff); return; }
+  const sn = t.closest('[data-savenote]'); if(sn){ addNote(sn.dataset.savenote); return; }
+  const dn = t.closest('[data-delnote]');
+  if(dn){
+    const it = itemById(dn.dataset.delnote); if(!it || !confirm('Smazat poznámku?')) return;
+    save(it.id, { notes: notesOf(it).filter(n => n.id !== dn.dataset.note) }); return;
+  }
+  const ud = t.closest('[data-usedue]'); if(ud){ save(ud.dataset.usedue, { due: ud.dataset.v }); return; }
+  const zt = t.closest('[data-zonetoggle]');
+  if(zt){
+    const it = itemById(zt.dataset.zonetoggle); if(!it) return;
+    const zs = zonesOf(it), z = zt.dataset.z;
+    save(it.id, { zones: zs.includes(z) ? zs.filter(x => x !== z) : [...zs, z] }); return;
+  }
+  const tb = t.closest('[data-tobudget]'); if(tb){ toBudget(tb.dataset.tobudget); return; }
+  const at = t.closest('[data-addtask]'); if(at){ addTask(at.dataset.addtask); return; }
+  const ac = t.closest('[data-addcontact]'); if(ac){ addContact(ac.dataset.addcontact, ac.dataset.off); return; }
+  const del = t.closest('[data-del]');
+  if(del){
+    const it = itemById(del.dataset.del);
+    if(it && confirm(`Smazat poptávku „${it.title}“ i s nabídkami a poznámkami?`)){
+      store.remove(it.id).catch(err => { console.error(err); alert('Smazání se nepodařilo.'); });
+      open.delete(it.id); saveOpen();
+    }
+  }
+});
+$('list').addEventListener('change', e => {
+  const t = e.target;
+  if(t.dataset.task){
+    const task = tasks.find(x => x.id === t.dataset.task);
+    if(task && taskStore) taskStore.toggle(task, myName()).catch(err => { console.error(err); alert('Uložení se nepodařilo.'); });
+    return;
+  }
+  if(t.dataset.ostate){
+    const it = itemById(t.dataset.ostate); if(!it) return;
+    const patch = { offers: offersOf(it).map(o => o.id === t.dataset.off ? { ...o, state:t.value } : o) };
+    if(t.value === 'prisla' && (it.status || 'pripravit') === 'poptano') patch.status = 'nabidky';
+    save(it.id, patch); return;
+  }
+  const f = t.dataset.f, id = t.dataset.id; if(!f || !id) return;
+  if(f === 'who'){
+    const other = t.parentElement.querySelector('.pp-whoother');
+    if(t.value === '__other'){ other.hidden = false; other.focus(); return; }
+    other.hidden = true; if(WHO.some(w => w.id === t.value) && ['Vladimír', 'Lucka', 'Jirka'].includes(t.value)) setMyName(t.value);
+    setField(id, 'who', t.value); return;
+  }
+  if(f === 'whoOther'){ if(t.value.trim()) setField(id, 'who', t.value.trim()); return; }
+  setField(id, f, t.value);
+});
+
+function addOffer(id){
+  const it = itemById(id); if(!it) return;
+  const el = $('list').querySelector(`.pp-addoff[data-addoff="${CSS.escape(id)}"]`); if(!el) return;
+  const v = k => el.querySelector(`[data-k="${k}"]`).value.trim();
+  if(!v('supplier') && !v('name')){ el.querySelector('[data-k="supplier"]').focus(); return; }
+  const price = v('price');
+  const o = { id:uid(), supplier:v('supplier'), name:v('name'), price: price === '' ? null : Number(price), date:v('date'), valid:v('valid'),
+    link: normUrl(v('link')), note:v('note'), state:v('state') || 'prisla', by: myName(), ts: Date.now() };
+  el.querySelectorAll('input').forEach(i => { i.value = ''; });
+  const st = it.status || 'pripravit';
+  const patch = { offers:[...offersOf(it), o] };
+  if(o.state === 'ceka' && st === 'pripravit') patch.status = 'poptano';
+  if(o.state === 'prisla' && (st === 'pripravit' || st === 'poptano')) patch.status = 'nabidky';
+  save(id, patch);
+}
+function addNote(id){
+  const it = itemById(id); if(!it) return;
+  const el = $('list').querySelector(`.pp-addnote[data-addnote="${CSS.escape(id)}"] textarea`); if(!el) return;
+  const text = el.value.trim(); if(!text){ el.focus(); return; }
+  let by = myName();
+  if(!by){ by = (prompt('Kdo poznámku píše? (Lucka, Vladimír, Jirka, Jarka…)', '') || '').trim(); if(AUTHORS.includes(by)) setMyName(by); }
+  el.value = '';
+  save(id, { notes:[...notesOf(it), { id:uid(), text, by, ts:Date.now() }] });
+}
+async function toBudget(id){
+  const it = itemById(id), b = it && budgetOf(it), ch = it && chosenOf(it);
+  if(!b || !ch || !ch.price || !budgetStore) return;
+  const qty = Number(b.qty) || 1;
+  const unit = Math.round(ch.price / qty * 100) / 100;
+  if(!confirm(`Nastavit v rozpočtu u „${b.name}“ odhad ${fmtMoney(ch.price)}${qty !== 1 ? ` (${qty} × ${fmtMoney(unit)})` : ''} podle nabídky ${ch.supplier || ''}?`)) return;
+  const stage = ['objednano', 'hotovo'].includes(it.status) ? 'smlouva' : 'nabidka';
+  try {
+    await budgetStore.update(b.id, { priceUnoff: unit, stage });
+    budgetStore.putAux('rozpocet_log', { item:b.id, name:b.name, field:'priceUnoff', from: b.priceUnoff != null ? fmtMoney(b.priceUnoff) : '',
+      to: fmtMoney(unit) + ' (z poptávky: ' + (ch.supplier || '') + ')', by: myName() || '', ts: Date.now() }).catch(err => console.warn(err));
+  } catch(err){ console.error(err); alert('Uložení do rozpočtu se nepodařilo.'); }
+}
+async function addTask(id){
+  const it = itemById(id); if(!it || !taskStore) return;
+  const st = it.status || 'pripravit';
+  const def = st === 'pripravit' ? `Poptat: ${it.title}` : st === 'poptano' ? `Urgovat nabídky: ${it.title}` : st === 'nabidky' ? `Rozhodnout: ${it.title}` : `Objednat: ${it.title}`;
+  const text = prompt('Text úkolu:', def); if(!text || !text.trim()) return;
+  const d = deadlines(it);
+  const who = ['Vladimír', 'Lucka', 'Jirka', 'Jarka'].includes(it.who) ? it.who : '';
+  try { await taskStore.add({ text:text.trim(), group:'Poptávky', who, due: it.due || d.suggest || null, phase: it.phase || null, popt: it.id,
+    note: it.who && !who ? 'Řeší: ' + whoLabel(it.who) : '' }); }
+  catch(err){ console.error(err); alert('Úkol se nepodařilo uložit.'); }
+}
+async function addContact(id, offId){
+  const it = itemById(id), o = it && offersOf(it).find(x => x.id === offId);
+  if(!o || !contactStore) return;
+  const phone = prompt(`Přidat „${o.supplier}“ do Kontaktů.\nTelefon (nepovinné):`, ''); if(phone == null) return;
+  const email = prompt('E-mail (nepovinné):', ''); if(email == null) return;
+  try { await contactStore.add({ name:o.supplier, company:o.supplier, role:it.title, cat:'dodavatel', phone:phone.trim(), email:email.trim(),
+    web:'', note:'Přidáno z Poptávek', order:Date.now() }); }
+  catch(err){ console.error(err); alert('Kontakt se nepodařilo uložit.'); }
+}
+
+/* ---------- start ---------- */
+// navázaná data (fáze, rozpočet, kontakty, úkoly) – kvůli zakládání výchozího seznamu i propojení
+try { phases = (await loadTimeline()).phases || []; } catch(e){ console.warn(e); }
+const quiet = () => {};
+budgetStore = await createStore({ coll:'rozpocet', localKey:'rdmodrice-rozpocet-items-v1', label:'Rozpočet',
+  onItems: list => { budget = list; if(store) render(); } }).catch(e => { console.warn(e); return null; });
+contactStore = await createStore({ coll:'kontakty', localKey:'rdmodrice-kontakty-v1', label:'Kontakty',
+  onItems: list => { contacts = list; if(store) render(); } }).catch(e => { console.warn(e); return null; });
+taskStore = await createTaskStore({ phases, onItems: list => { tasks = list; if(store) render(); }, onStatus: quiet }).catch(e => { console.warn(e); return null; });
+
+const findPhase = re => re ? (phases.find(p => re.test(p.name)) || {}).id || null : null;
+const findBudget = re => re ? (budget.find(b => re.test(b.name)) || {}).id || null : null;
+const seed = SEED.map((s, i) => {
+  const { ph, bi, ...rest } = s;
+  return { status:'pripravit', who:'', due:null, spec:'', link:'', offers:[], chosen:null, notes:[], lead:null, zones:[],
+    ...rest, phase: findPhase(ph), budgetItem: findBudget(bi), createdBy:'', order:(i + 1) * 10, ts: Date.now() + i };
+});
+store = await createStore({ coll:'poptavky', localKey:'rdmodrice-poptavky-v1', label:'Poptávky', seed,
+  onStatus: setStatusEl($('status')), onItems: list => { items = list; render(); } });
+</script>
+</body>
+</html>

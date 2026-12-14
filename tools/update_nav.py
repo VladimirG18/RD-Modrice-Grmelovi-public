@@ -42,6 +42,7 @@ GROUPS = [
     ("Plánování", [
         ("rozpocet.html", "💰", "Rozpočet"),
         ("checklist.html", "✅", "Úkoly"),
+        ("poptavky.html", "📨", "Poptávky"),
         ("vybery.html", "🧭", "Výběry a rozhodnutí"),
         ("kontakty.html", "📇", "Kontakty"),
         ("poznamky.html", "📝", "Poznámky"),

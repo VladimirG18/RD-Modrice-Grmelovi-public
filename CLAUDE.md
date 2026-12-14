@@ -148,6 +148,17 @@ Před pushem lokálně ověř (nejlépe v prohlížeči přes Playwright, viz §
   status (vybirame/rozhodnuto/objednano), variants:[{id,name,price,link,note}], chosen, decidedBy, decidedAt`.
   „Vybrat" u varianty = rozhodnuto (znovu = zrušit), nejlevnější varianta se označí, typické výběry
   (`SUGG`) jako rychlá volba. Souhrn na úvodní stránce.
+- `poptavky.html` – **Poptávky** (kolekce `poptavky`, číselníky a výchozí seznam v `assets/poptavky.js`): soupis všeho,
+  co je potřeba poptat a vybrat. Poptávka: `title, group, zones:[id části domu], status (pripravit → poptano → nabidky → vybrano →
+  objednano → hotovo | neresime), who ('Vladimír'|'Lucka'|'oba'|'Jirka' nebo volně napsané jméno), due (poptat do), phase, lead
+  (dodací lhůta v týdnech), budgetItem (id položky rozpočtu), spec (zadání), link, offers:[{id,supplier,name,price (s DPH),date,valid,
+  state:'ceka'|'prisla'|'zamitnuta'|'nahrazena',link,note}], chosen, decidedBy, decidedAt, notes:[{id,text,by,ts}], createdBy`.
+  Bez ručního `due` se termín navrhne z harmonogramu (`phaseDeadline`: objednat = začátek fáze − lhůta, poptat = o 3 týdny dřív).
+  **Silueta domu** = inline SVG (pohled ze zahrady + řez), generuje ho `tools/house_svg.py` (přepíše blok `<!--HOUSE-SVG-->` v
+  poptavky.html); díly jsou `<g class="hz" data-z="<zóna>">`, zóny = `ZONES` v poptavky.js. Najetí na řádek zvýrazní zóny, klik na díl
+  filtruje, „Barvy podle stavu“ obarví díly nejméně hotovým stavem. Propojení: „↧ Převzít do rozpočtu“ (nastaví `priceUnoff` + záznam
+  do `rozpocet_log`), „＋ Úkol“ (úkol skupiny „Poptávky“ s polem `popt` = id poptávky), 📇 dodavatel ↔ Kontakty (párování podle firmy),
+  dlaždice na Přehledu, sekce v detailu fáze na Postupu stavby, vyhledávání. Výchozí nabídky převzaté z Notionu (Cenové nabídky).
 - `vady.html` – **Vady a nedodělky** (kolekce `vady`, plné fotky v `vady_foto` – v dokumentu vady je jen
   náhled `photos:[{t: data URL ~480 px, f: id v vady_foto}]`, plná fotka se stáhne až v lightboxu).
   Vada: `title, desc, place, contractor (text – páruje se s Kontakty podle firmy/jména), severity
@@ -226,7 +237,7 @@ dopiš do `PAGES` v `assets/search.js`.
   **veřejný** (běžné pro web SDK; bezpečnost řeší pravidla Firestore, ne skrývání).
 - Kolekce Firestore: `poznamky`, `vizualizace`, `inspirace`, **`pozadavky`**, `rozpocet`,
   `rozpocet_meta` (`kategorie`, `limity`), `rozpocet_log` (historie změn rozpočtu), `rozpocet_soupisy` (soupisy prací / faktury), `rozpocet_pohyby` (čerpání hypotéky a odchozí převody), `rozpocet_plany` (výchozí plán a verze plánu), `harmonogram_faze`, `harmonogram_kroky`, **`ukoly`** (+ `ukoly_meta/seed`), `denik`, `kontakty`
-  (+ `kontakty_meta/seed`), `vybery`, `vady` (+ `vady_foto`), **`fotky`** (+ `fotky_plne` s plnými fotkami
+  (+ `kontakty_meta/seed`), `vybery`, `poptavky` (+ `poptavky_meta/seed`), `vady` (+ `vady_foto`), **`fotky`** (+ `fotky_plne` s plnými fotkami
   a `fotky_meta/seed` jako značka, že se úvodní fotky ze složky v repu už založily).
   Pozor při čtení přes REST: pole `thumb`/`img`/`images` jsou obrázky – vybírej pole
   přes `mask.fieldPaths`, ať se netahají megabajty.
