@@ -140,6 +140,21 @@ function renderChoices(list){
     <small class="now-clip">${sub || (list.length ? 'okna, podlahy, kuchyň…' : 'co vybrat a do kdy – zatím prázdné')}</small></span>`);
 }
 
+function renderInquiries(list){
+  const act = list.filter(v => v.status !== 'neresime');
+  const toAsk = act.filter(v => (v.status || 'pripravit') === 'pripravit');
+  const wait = act.filter(v => v.status === 'poptano').length;
+  const cmp = act.filter(v => v.status === 'nabidky').length;
+  const today = new Date().toLocaleDateString('sv-SE');
+  const over = toAsk.filter(v => v.due && v.due < today).length;
+  const sub = [over ? `<span class="rz-over">${over} po termínu</span>` : '', wait ? `${wait} čeká na nabídky` : '',
+    cmp ? `${cmp} k porovnání` : ''].filter(Boolean).join(' · ');
+  tile('nowInquiries', `<span class="now-tile-ic">📨</span>
+    <span class="now-tile-main"><b>${!list.length ? 'Poptávky' : toAsk.length
+      ? `${toAsk.length} ${pluralCz(toAsk.length, 'věc', 'věci', 'věcí')} k poptání` : 'Vše poptáno'}</b>
+    <small class="now-clip">${sub || (list.length ? 'nabídky, termíny, kdo co řeší' : 'co poptat a u koho')}</small></span>`);
+}
+
 function renderDiary(list){
   const e = list[0];
   if(!e){
@@ -208,6 +223,11 @@ async function init(){
     () => on ? listDocs('vybery', ['status', 'due', 'title']) : Promise.reject(new Error('offline')),
     () => localList('rdmodrice-vybery-v1')
   ).then(renderChoices);
+
+  tryPart(
+    () => on ? listDocs('poptavky', ['status', 'due', 'title']) : Promise.reject(new Error('offline')),
+    () => localList('rdmodrice-poptavky-v1')
+  ).then(renderInquiries);
 
   tryPart(
     () => on ? queryDocs('denik', { fields:['date', 'text', 'author'], orderBy:'date', limit:1 }) : Promise.reject(new Error('offline')),

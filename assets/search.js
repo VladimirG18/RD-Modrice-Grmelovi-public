@@ -284,6 +284,12 @@ const SOURCES = [
       t: [d.title, d.note, d.due, ...(Array.isArray(d.variants) ? d.variants.map(v => [v && v.name, v && v.note].filter(Boolean).join(' ')) : [])]
         .filter(Boolean).join(' · ') }) },
 
+  { coll:'poptavky', page:'poptavky.html', icon:'📨', label:'Poptávky',
+    fields:['title','spec','who','status','offers','notes'], local:'rdmodrice-poptavky-v1',
+    row: d => ({ h: clean(d.title),
+      t: [d.title, d.spec, d.who, ...(Array.isArray(d.offers) ? d.offers.map(o => [o && o.supplier, o && o.name, o && o.note].filter(Boolean).join(' ')) : []),
+        ...(Array.isArray(d.notes) ? d.notes.map(n => n && n.text) : [])].filter(Boolean).join(' · ') }) },
+
   { coll:'vady', page:'vady.html', icon:'🔧', label:'Vady a nedodělky',
     fields:['title','desc','place','contractor','status','foundAt'], local:'rdmodrice-vady-v1',   // `photos` ne – náhledy fotek
     row: d => ({ h: [clean(d.title), d.place].filter(Boolean).join(' · '),
