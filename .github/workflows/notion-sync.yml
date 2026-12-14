@@ -1,0 +1,30 @@
+# Obousměrná synchronizace Poptávek: Notion ⇄ web (tools/notion_sync.py).
+# Potřebuje tajný klíč NOTION_TOKEN (Settings → Secrets and variables → Actions)
+# a databázi „Poptávky“ (stránku RD Modřice) sdílenou s Notion integrací.
+name: Synchronizace Poptávek s Notionem
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'      # každých 10 minut (GitHub může běh o pár minut zdržet)
+  workflow_dispatch: {}          # ruční spuštění: Actions → Synchronizace Poptávek s Notionem → Run workflow
+
+concurrency:
+  group: notion-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Synchronizace
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+        run: python3 tools/notion_sync.py

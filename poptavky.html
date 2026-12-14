@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="assets/style.css?v=pp1" />
+<link rel="stylesheet" href="assets/style.css?v=pp2" />
 <script src="assets/site.js"></script>
 <script type="module" src="assets/search.js"></script>
 </head>
@@ -87,6 +87,7 @@
   </details>
 
   <div id="status" class="statusbar">Načítám poptávky…</div>
+  <div id="syncInfo" class="pp-sync" hidden></div>
   <div id="sum" class="pp-sum"></div>
 
   <div class="pp-layout">
@@ -157,7 +158,9 @@
 <g class="hz" data-z="rekuperace"><rect x="772" y="232" width="24" height="14" class="h-recu"/><path d="M796,238 H806" class="h-duct"/><path d="M772,238 H756 V230" class="h-duct"/><path d="M680,316 H930" class="h-duct2"/></g></svg><!--/HOUSE-SVG-->
           <div class="pp-tip" id="houseTip" hidden></div>
         </div>
+        <div class="pp-placebar" id="placeBar" hidden></div>
         <div class="pp-legend" id="legend"></div>
+        <div class="pp-tray" id="tray"></div>
         <div class="pp-zonechips" id="zoneChips"></div>
       </div>
     </aside>
@@ -223,7 +226,7 @@ import { createStore, setStatusEl, esc, uid, fold, myName, setMyName, AUTHORS, f
 import { loadTimeline } from './assets/data.js';
 import { DEFAULT_CATEGORIES, fmtMoney, itemEstimateTotal } from './assets/rozpocet.js';
 import { createTaskStore } from './assets/ukoly.js';
-import { STATES, GROUPS, ZONES, WHO, SEED, whoLabel, isOpenState, phaseDeadline } from './assets/poptavky.js';
+import { STATES, GROUPS, ZONES, WHO, SEED, whoLabel, isOpenState, phaseDeadline, inferZones } from './assets/poptavky.js';
 
 const $ = id => document.getElementById(id);
 const ST = Object.fromEntries(STATES.map(s => [s.id, s]));
@@ -236,7 +239,7 @@ let store = null, budgetStore = null, contactStore = null, taskStore = null;
 const open = new Set();                 // rozbalené řádky
 const zedOpen = new Set();              // rozbalený výběr části domu
 const sticky = new Set();               // právě upravované – nezmizí z filtru stavu, dokud se filtr nezmění
-let zoneFilter = '', hoverZones = null, pendingRender = false;
+let zoneFilter = '', hoverZones = null, hoverId = null, placing = null, pendingRender = false;
 
 /* ---------- uložené volby ---------- */
 const PREF = 'rdmodrice-poptavky-pref';
@@ -255,6 +258,9 @@ const offersOf = it => Array.isArray(it.offers) ? it.offers : [];
 const chosenOf = it => offersOf(it).find(o => o.id === it.chosen) || null;
 const zonesOf = it => (Array.isArray(it.zones) ? it.zones : []).filter(z => ZN[z]);
 const notesOf = it => Array.isArray(it.notes) ? it.notes : [];
+const extraOf = it => Array.isArray(it.zonesExtra) ? it.zonesExtra : [];
+const hasPin = it => !!(it.pin && isFinite(it.pin.x) && isFinite(it.pin.y));
+const unplaced = it => !zonesOf(it).length && !hasPin(it);
 const priced = it => offersOf(it).filter(o => o.price > 0 && o.state !== 'zamitnuta' && o.state !== 'nahrazena');
 const bestOf = it => { const p = priced(it); return p.length ? p.reduce((a, b) => (b.price < a.price ? b : a)) : null; };
 const tasksOf = it => tasks.filter(t => t.popt === it.id);
@@ -371,7 +377,10 @@ function rowHTML(it){
     <div class="pp-row" data-toggle="${esc(it.id)}" tabindex="0" role="button" aria-expanded="${isOpen}">
       <span class="pp-dot st-${st.id}" title="${esc(st.name)}">${st.icon}</span>
       <div class="pp-row-main">
-        <div class="pp-row-title"><b>${esc(it.title)}</b>${zIcons ? `<span class="pp-zic" aria-hidden="true">${zIcons}</span>` : ''}</div>
+        <div class="pp-row-title"><b>${esc(it.title)}</b>${zIcons ? `<span class="pp-zic" aria-hidden="true">${zIcons}</span>` : ''}${
+          hasPin(it) ? '<span class="pp-zic" title="Špendlík na siluetě">📍</span>' : ''}${
+          unplaced(it) ? '<span class="uk-chip pp-unpl" title="Zatím není umístěné na siluetě domu">❓ mimo siluetu</span>' : ''}${
+          it.zonesAuto ? '<span class="uk-chip pp-auto" title="Část domu odhadnutá podle názvu – zkontroluj v detailu">🤖 odhad</span>' : ''}</div>
         <div class="uk-meta">
           <span class="uk-chip pp-st st-${st.id}">${esc(st.name)}</span>
           ${whoChip(it.who)}
@@ -495,8 +504,16 @@ function detailHTML(it){
     <label class="pp-spec">Zadání – co přesně poptáváme
       <textarea class="pp-in" data-f="spec" data-id="${esc(it.id)}" rows="3" maxlength="4000" placeholder="Rozměry, počty, požadavky, co nezapomenout…">${esc(it.spec || '')}</textarea></label>
     <details class="pp-zones-ed" data-zed="${esc(it.id)}"${zedOpen.has(it.id) ? ' open' : ''}>
-      <summary><span class="pp-h">🏠 Část domu</span> ${zs.length ? zs.map(z => `<span class="uk-chip">${ZN[z].icon} ${esc(ZN[z].name)}</span>`).join('') : '<span class="dk-muted">nevybráno</span>'}
+      <summary><span class="pp-h">🏠 Část domu</span> ${zs.length ? zs.map(z => `<span class="uk-chip">${ZN[z].icon} ${esc(ZN[z].name)}</span>`).join('') : ''}${
+        extraOf(it).map(x => `<span class="uk-chip pp-unpl" title="Tuhle část silueta nezná – umísti ji špendlíkem">❓ ${esc(x)}</span>`).join('')}${
+        hasPin(it) ? '<span class="uk-chip">📍 špendlík</span>' : ''}${!zs.length && !extraOf(it).length && !hasPin(it) ? '<span class="dk-muted">nevybráno</span>' : ''}
         <span class="pp-link">✎ změnit</span></summary>
+      <div class="pp-place-row">
+        ${it.zonesAuto ? `<span class="pp-autobox">🤖 Odhadnuto podle názvu – sedí? <button type="button" class="btn pp-small" data-confirmzones="${esc(it.id)}">✓ Ano, potvrdit</button></span>` : ''}
+        <button type="button" class="btn pp-small" data-place="${esc(it.id)}">📍 Umístit na dům</button>
+        ${hasPin(it) ? `<button type="button" class="btn pp-small" data-unpin="${esc(it.id)}">✕ Odebrat špendlík</button>` : ''}
+        <span class="dk-muted">Klikni na díl domu (přidá se část domu), nebo na prázdné místo (zapíchne se špendlík) – hodí se pro věci, které silueta nezná.</span>
+      </div>
       <div class="pp-zones-all">${ZONES.map(z => `<button type="button" class="fchip${zs.includes(z.id) ? ' on' : ''}" data-zonetoggle="${esc(it.id)}" data-z="${z.id}">${z.icon} ${esc(z.name)}</button>`).join('')}</div>
     </details>
     <h4 class="pp-h">📩 Nabídky</h4>
@@ -507,6 +524,7 @@ function detailHTML(it){
       <div><h4 class="pp-h">✅ Úkoly</h4>${tasksHTML(it)}</div>
     </div>
     <div class="pp-foot">
+      ${it.notionUrl ? `<a class="btn pp-small" href="${esc(it.notionUrl)}" target="_blank" rel="noopener">📓 Otevřít v Notionu</a>` : '<span class="dk-muted" title="Do Notionu se zapíše při příští synchronizaci">📓 čeká na Notion</span>'}
       <span class="dk-muted">${it.createdBy ? 'Založil(a) ' + esc(it.createdBy) + ' · ' : ''}${it.ts ? esc(new Date(it.ts).toLocaleDateString('cs-CZ')) : ''}</span>
       <span class="kt-sp"></span>
       <button type="button" class="btn pp-small pp-danger" data-del="${esc(it.id)}">🗑 Smazat poptávku</button>
@@ -577,7 +595,9 @@ function renderHouse(){
   svg.classList.toggle('tint', !!pref.tint);
   $('tintToggle').checked = !!pref.tint;
   const hl = new Set(hoverZones || (zoneFilter ? [zoneFilter] : []));
-  svg.classList.toggle('focus', hl.size > 0);
+  svg.classList.toggle('focus', hl.size > 0 || !!hoverId);
+  svg.classList.toggle('placing', !!placing);
+  renderPins(svg);
   svg.querySelectorAll('.hz').forEach(g => {
     const z = g.dataset.z, s = zoneState(z);
     g.dataset.st = s || 'none';
@@ -593,8 +613,31 @@ function renderHouse(){
     const n = items.filter(it => zonesOf(it).includes(z.id) && isOpenState(it.status || 'pripravit')).length;
     return `<button type="button" class="fchip${zoneFilter === z.id ? ' on' : ''}" data-zone="${z.id}">${z.icon} ${esc(z.name)}${n ? ` <b>${n}</b>` : ''}</button>`;
   }).join('');
+  renderTray();
 }
-function setHover(zs){ hoverZones = zs && zs.length ? zs : null; renderHouse(); }
+function renderPins(svg){
+  let g = svg.querySelector('#pins');
+  if(!g){ g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.id = 'pins'; svg.appendChild(g); }
+  g.innerHTML = items.filter(hasPin).map(it => {
+    const st = it.status || 'pripravit', gr = GR[it.group] || {};
+    return `<g class="pp-pin st-${st}${hoverId === it.id ? ' hl' : ''}" data-pin="${esc(it.id)}" transform="translate(${Number(it.pin.x)},${Number(it.pin.y)})">
+      <path d="M0,0 C-4,-9 -13,-12 -13,-22 A13,13 0 1 1 13,-22 C13,-12 4,-9 0,0 Z"/><text y="-17" text-anchor="middle">${esc(gr.icon || '📍')}</text>
+      <title>${esc(it.title)} – ${esc((ST[st] || ST.pripravit).name)}</title></g>`;
+  }).join('');
+}
+function renderTray(){
+  const un = items.filter(it => unplaced(it) && it.status !== 'neresime' && it.status !== 'hotovo');
+  const auto = items.filter(it => it.zonesAuto);
+  const pl = placing && itemById(placing);
+  $('placeBar').hidden = !pl;
+  $('placeBar').innerHTML = pl ? `📍 Kam patří <b>${esc(pl.title)}</b>? Klikni na díl domu, nebo na prázdné místo pro špendlík.
+    <button type="button" class="btn pp-small" data-cancelplace>Zrušit</button>` : '';
+  $('tray').innerHTML = (un.length ? `<div class="pp-tray-row"><span class="pp-h">❓ Mimo siluetu (${un.length})</span>${un.map(it =>
+      `<button type="button" class="fchip" data-place="${esc(it.id)}" title="Umístit na dům">📍 ${esc(it.title)}${extraOf(it).length ? ` <small>· ${esc(extraOf(it).join(', '))}</small>` : ''}</button>`).join('')}</div>` : '')
+    + (auto.length ? `<div class="pp-tray-row"><span class="pp-h">🤖 Odhadnuto – zkontroluj (${auto.length})</span>${auto.map(it =>
+      `<button type="button" class="fchip" data-goto="${esc(it.id)}">${zonesOf(it).map(z => ZN[z].icon).join('')} ${esc(it.title)}</button>`).join('')}</div>` : '');
+}
+function setHover(zs, id){ hoverZones = zs && zs.length ? zs : null; hoverId = id || null; renderHouse(); }
 function setZone(z){
   zoneFilter = zoneFilter === z ? '' : z;
   render();
@@ -659,8 +702,9 @@ $('form').addEventListener('submit', async e => {
   e.preventDefault();
   const title = $('nTitle').value.trim(); if(!title) return;
   let who = $('nWho').value; if(who === '__other') who = $('nWhoOther').value.trim();
+  const guess = $('nZone').value ? [] : inferZones(title, $('nSpec').value);
   const data = { title, group:$('nGroup').value, due:$('nDue').value || null, who, phase:$('nPhase').value || null,
-    zones: $('nZone').value ? [$('nZone').value] : [], spec:$('nSpec').value.trim(), status:'pripravit',
+    zones: $('nZone').value ? [$('nZone').value] : guess, zonesAuto: !!guess.length, zonesExtra:[], pin:null, spec:$('nSpec').value.trim(), status:'pripravit',
     offers:[], chosen:null, notes:[], lead:null, budgetItem:null, link:'', createdBy: myName(), order: Date.now() };
   try {
     const r = await store.add(data);
@@ -681,9 +725,40 @@ $('houseWrap').addEventListener('mousemove', e => {
   showTip(g, e);
 });
 $('houseWrap').addEventListener('mouseleave', () => { tip.hidden = true; });
-$('houseWrap').addEventListener('click', e => { const g = e.target.closest('.hz'); if(g && g.dataset.z !== 'dum') setZone(g.dataset.z); });
+$('houseWrap').addEventListener('click', e => {
+  const svg = house();
+  if(placing){
+    const it = itemById(placing); placing = null;
+    const g = e.target.closest('.hz');
+    if(it && g && g.dataset.z !== 'dum'){
+      const zs = zonesOf(it);
+      save(it.id, { zones: zs.includes(g.dataset.z) ? zs : [...zs, g.dataset.z], zonesAuto:false });
+    } else if(it && svg){
+      const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+      const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+      save(it.id, { pin:{ x: Math.round(p.x), y: Math.round(p.y) } });
+    }
+    renderHouse(); return;
+  }
+  const pin = e.target.closest('[data-pin]');
+  if(pin){ gotoItem(pin.dataset.pin); return; }
+  const g = e.target.closest('.hz'); if(g && g.dataset.z !== 'dum') setZone(g.dataset.z);
+});
+document.addEventListener('keydown', e => { if(e.key === 'Escape' && placing){ placing = null; renderHouse(); } });
+function gotoItem(id){
+  pref.view = 'list'; savePref(); open.add(id); sticky.add(id); saveOpen(); zoneFilter = ''; render();
+  const el = $('list').querySelector(`.pp-item[data-id="${CSS.escape(id)}"]`);
+  if(el) el.scrollIntoView({ behavior:'smooth', block:'center' });
+}
 document.addEventListener('click', e => {
   if(e.target.closest('[data-clearzone]')){ zoneFilter = ''; render(); return; }
+  const pl = e.target.closest('[data-place]');
+  if(pl){ placing = pl.dataset.place; renderHouse();
+    if(innerWidth < 1150) $('houseCard').scrollIntoView({ behavior:'smooth', block:'start' }); return; }
+  if(e.target.closest('[data-cancelplace]')){ placing = null; renderHouse(); return; }
+  const cz = e.target.closest('[data-confirmzones]'); if(cz){ save(cz.dataset.confirmzones, { zonesAuto:false }); return; }
+  const up = e.target.closest('[data-unpin]'); if(up){ save(up.dataset.unpin, { pin:null }); return; }
+  const gt = e.target.closest('#tray [data-goto]'); if(gt){ gotoItem(gt.dataset.goto); return; }
   const zb = e.target.closest('[data-zone]'); if(zb){ setZone(zb.dataset.zone); }
 });
 
@@ -691,7 +766,7 @@ document.addEventListener('click', e => {
 $('list').addEventListener('mouseover', e => {
   const art = e.target.closest('[data-id]'); if(!art) return;
   const it = itemById(art.dataset.id); if(!it) return;
-  const zs = zonesOf(it); if(String(hoverZones) !== String(zs)) setHover(zs);
+  const zs = zonesOf(it); if(String(hoverZones) !== String(zs) || hoverId !== it.id) setHover(zs, it.id);
 });
 $('list').addEventListener('mouseleave', () => setHover(null));
 $('list').addEventListener('toggle', e => {
@@ -752,7 +827,8 @@ $('list').addEventListener('click', async e => {
   const sn = t.closest('[data-savenote]'); if(sn){ addNote(sn.dataset.savenote); return; }
   const dn = t.closest('[data-delnote]');
   if(dn){
-    const it = itemById(dn.dataset.delnote); if(!it || !confirm('Smazat poznámku?')) return;
+    const it = itemById(dn.dataset.delnote); const nt = it && notesOf(it).find(n => n.id === dn.dataset.note);
+    if(!it || !confirm(nt && nt.cid ? 'Smazat poznámku z webu? (V Notionu zůstane jako komentář – ten smaž tam.)' : 'Smazat poznámku?')) return;
     save(it.id, { notes: notesOf(it).filter(n => n.id !== dn.dataset.note) }); return;
   }
   const ud = t.closest('[data-usedue]'); if(ud){ save(ud.dataset.usedue, { due: ud.dataset.v }); return; }
@@ -760,7 +836,7 @@ $('list').addEventListener('click', async e => {
   if(zt){
     const it = itemById(zt.dataset.zonetoggle); if(!it) return;
     const zs = zonesOf(it), z = zt.dataset.z;
-    save(it.id, { zones: zs.includes(z) ? zs.filter(x => x !== z) : [...zs, z] }); return;
+    save(it.id, { zones: zs.includes(z) ? zs.filter(x => x !== z) : [...zs, z], zonesAuto:false }); return;
   }
   const tb = t.closest('[data-tobudget]'); if(tb){ toBudget(tb.dataset.tobudget); return; }
   const at = t.closest('[data-addtask]'); if(at){ addTask(at.dataset.addtask); return; }
@@ -769,7 +845,8 @@ $('list').addEventListener('click', async e => {
   if(del){
     const it = itemById(del.dataset.del);
     if(it && confirm(`Smazat poptávku „${it.title}“ i s nabídkami a poznámkami?`)){
-      store.remove(it.id).catch(err => { console.error(err); alert('Smazání se nepodařilo.'); });
+      (it.notionId ? store.update(it.id, { deleted:true }) : store.remove(it.id))
+        .catch(err => { console.error(err); alert('Smazání se nepodařilo.'); });
       open.delete(it.id); saveOpen();
     }
   }
@@ -874,7 +951,23 @@ const seed = SEED.map((s, i) => {
     ...rest, phase: findPhase(ph), budgetItem: findBudget(bi), createdBy:'', order:(i + 1) * 10, ts: Date.now() + i };
 });
 store = await createStore({ coll:'poptavky', localKey:'rdmodrice-poptavky-v1', label:'Poptávky', seed,
-  onStatus: setStatusEl($('status')), onItems: list => { items = list; render(); } });
+  onStatus: setStatusEl($('status')), onItems: list => { items = list.filter(x => !x.deleted); render(); } });
+
+/* stav synchronizace s Notionem (zapisuje ji tools/notion_sync.py do poptavky_meta/sync) */
+async function showSync(){
+  let m = null;
+  try { m = await store.getAux('poptavky_meta', 'sync'); } catch(e){}
+  const el = $('syncInfo');
+  if(!store.shared){ el.hidden = true; return; }
+  el.hidden = false;
+  if(!m){ el.className = 'pp-sync warn'; el.innerHTML = '📓 Propojení s Notionem zatím neběží – položky se do Notionu přenesou po zapnutí synchronizace.'; return; }
+  const ago = Math.round((Date.now() - (m.ts || 0)) / 60000);
+  el.className = 'pp-sync' + (m.ok === false ? ' bad' : ago > 45 ? ' warn' : '');
+  el.innerHTML = `📓 Propojeno s <a href="https://app.notion.com/p/4368236270d18175a33cd981a9115ae8" target="_blank" rel="noopener">Notionem</a> · poslední synchronizace ${
+    ago < 1 ? 'právě teď' : ago < 60 ? `před ${ago} min` : new Date(m.ts).toLocaleString('cs-CZ')}${m.ok === false ? ` · ⚠️ chyba: ${esc(m.msg || '')}` : ''}
+    <span class="dk-muted">· změny se přenáší zhruba každých 10 minut oběma směry</span>`;
+}
+showSync(); setInterval(showSync, 60000);
 </script>
 </body>
 </html>
