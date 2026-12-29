@@ -2,6 +2,7 @@
    Většina je ze sady Lucide – ISC License, © Lucide Contributors (část © Cole Bemis, MIT – Feather);
    vypínače, zásuvky, bodovka, LED, ovladač žaluzií a umyvadlo jsou vlastní. */
 export const PICT = {
+ "nadrz": "M3 5a9 3 0 1 0 18 0a9 3 0 1 0 -18 0M3 5v14a9 3 0 0 0 18 0V5",
  "light": "M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4",
  "pend": "M12 2v5M6 7h12l4 9H2l4-9ZM9.17 16a3 3 0 1 0 5.66 0",
  "wall": "M11 13h6l3 7H8l3-7ZM14 13V8a2 2 0 0 0-2-2H8M4 9h2a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2H4v6Z",

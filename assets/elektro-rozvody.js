@@ -1,10 +1,10 @@
 /* ============================================================
-   RD Modřice – Elektro 3D: dráty a trubky.
+   RD Modřice – Rozvody 3D: dráty a trubky.
    Trasy se neukládají – počítají se z polohy prvků, takže se po
    posunutí prvku samy překreslí. Jsou schematické: ukazují odkud kam
    a přibližně kudy, ne přesný průběh ve zdi.
    Výjimka: ležatá kanalizace pod deskou (LEZ) je odečtená z fotek
-   ze stavby 16.–18. 9. 2026 a dešťovka ze situačního výkresu.
+   ze stavby 16.–18. 9. 2026 a dešťovka podle rozhodnutí rodiny a situačního výkresu.
    Souřadnice three.js: x západ→východ, z −11 sever … 0 jih, y výška.
    ============================================================ */
 export const LINES = {
@@ -24,6 +24,7 @@ export const LINES = {
   vzt:     { n:'Větrání', c:'#64748b', w:5, g:'t' },
   plyn:    { n:'Plyn – příprava', c:'#ca8a04', w:3, g:'t', dash:1 },
   dest:    { n:'Dešťová voda', c:'#0f766e', w:4.5, g:'t' },
+  kanal:   { n:'Odvod z garáže', c:'#65a30d', w:4, g:'t' },
 };
 const WIRE = { svetla:'e_svetla', vyp:'e_svetla', zas:'e_zas', sil:'e_sil', slabo:'e_slabo', zal:'e_zal' };
 const NEEDS = { umy:'sto', drez:'sto', sprcha:'sto', vana:'sto', wc:'so', pracka:'so', mycka:'so', kohout:'s' };
@@ -164,7 +165,7 @@ export function buildLines(items, C){
       else add('kli', [...up, [K[0], ATT, a[2]], [K[0], ATT, K[1]], [K[0], 2.72, K[1]], ...(p[2] < -6.4 ? [[p[0], 2.72, K[1]]] : [[K[0], 2.72, p[2]]]), [p[0], 2.72, p[2]], p], [i.key, ao.key]);
     });
   }
-  const sink = items.find(i => i.k === 'drez'), wash = items.find(i => i.f === 2 && ['pracka', 'kohout'].includes(i.k));
+  const sink = items.find(i => i.k === 'drez'), wash = items.find(i => ['pracka', 'kohout'].includes(i.k) && C.room(i).id === '202');
   items.filter(i => i.k === 'ac' || i.k === 'acc').forEach(i => {
     const p = C.pos(i);
     if(i.f === 1 && p[2] > -6.4 && sink){ const s = C.pos(sink); add('kond', [p, [p[0], 2.69, p[2]], [s[0], 2.62, p[2]], [s[0], 2.6, s[2] - .2], [s[0], .3, s[2] - .2]], [i.key, sink.key]); }
@@ -204,8 +205,16 @@ export function buildLines(items, C){
   const dn = i => { const a = C.pos(i); return [a[0], -.7, a[2]]; };
   sv.forEach(i => { const a = C.pos(i); add('dest', [[a[0], 4.2, a[2]], dn(i)], [i.key]); });
   const no = sv.filter(i => i.z < -9).sort((a, b) => a.x - b.x), so = sv.filter(i => i.z > -2).sort((a, b) => a.x - b.x);
-  if(no.length > 1) add('dest', [dn(no[0]), dn(no[no.length - 1])], no.map(i => i.key));
-  if(so.length && vs){ const v = C.pos(vs), M = [7.6, -.75, .45]; so.forEach(i => add('dest', [dn(i), M], [i.key])); add('dest', [M, [7.6, -.8, 3.4], [7.2, -.8, v[2]]], [vs.key]); }
+  // rozhodnutí rodiny: voda zepředu jde podél východního boku dozadu, tam se přidají zadní svody → nádrž → přepad do vsaku
+  const nd = items.find(i => i.k === 'nadrz') || vs, E = 11.6;
+  if(nd){
+    const t = C.pos(nd), T = [t[0], -.85, t[2]];
+    if(no.length) add('dest', [...no.map(dn), [E, -.72, no[0].z], [E, -.8, t[2]], T], [...no.map(i => i.key), nd.key]);
+    so.forEach(i => { const a = dn(i); add('dest', i.x > 8 ? [a, [E, -.78, a[2]]] : [a, [a[0], -.72, .7], [t[0], -.78, .7], T], [i.key, nd.key]); });
+    if(vs && nd !== vs){ const v = C.pos(vs); add('dest', [T, [v[0] + 2.5, -.85, t[2]]], [nd.key, vs.key]); }
+  }
+  // kanálek v garáži: bokem ven a samostatně do vsaku
+  if(vs) items.filter(i => i.k === 'kanal').forEach(i => { const a = C.pos(i), v = C.pos(vs), z = v[2] - 1.75; add('kanal', [a, [a[0], -.45, a[2]], [11.36, -.5, a[2]], [11.36, -.62, z], [v[0] + 1.2, -.75, z], [v[0] + 1.2, -.8, v[2] - 1.15]], [i.key, vs.key]); });
   if(vs){ const v = C.pos(vs), a = v[0] - 2.5, b = v[0] + 2.5, c = v[2] - 1.15, d = v[2] + 1.15; add('dest', [[a, -.8, c], [b, -.8, c], [b, -.8, d], [a, -.8, d], [a, -.8, c]], [vs.key]); add('dest', [[a, -.8, v[2]], [b, -.8, v[2]]], [vs.key]); }
   return out;
 }

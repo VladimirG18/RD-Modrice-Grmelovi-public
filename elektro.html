@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>RD Modřice – Elektro 3D</title>
+<title>RD Modřice – Rozvody 3D</title>
 <meta name="description" content="Rozmístění světel, vypínačů, zásuvek, kamer a žaluzií, dráty, voda, odpad, příprava klimatizace, topení a větrání v modelu domu s kótami." />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%A0%3C/text%3E%3C/svg%3E" />
 <script>(function(){try{var t=localStorage.getItem('rdmodrice-theme');if(!t){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.setAttribute('data-theme',t)}catch(e){}})();</script>
@@ -99,7 +99,7 @@ body{ overflow-x:hidden; }
         <button class="navgroup-btn" type="button" aria-expanded="false">Dům</button>
         <div class="navmenu">
           <a href="model.html" data-ic="🏠">3D model</a>
-          <a href="elektro.html" data-ic="💡">Elektro 3D</a>
+          <a href="elektro.html" data-ic="💡">Rozvody 3D</a>
           <a href="informace.html" data-ic="ℹ️">Informace o domě</a>
           <a href="material.html" data-ic="🧱">Materiály</a>
           <a href="dokumentace.html" data-ic="📐">Dokumentace</a>
@@ -144,8 +144,8 @@ body{ overflow-x:hidden; }
 </header>
 <main class="el-wrap">
   <div class="el-top">
-    <h1>Elektro 3D</h1>
-    <p>Kde budou světla, vypínače a&nbsp;zásuvky a&nbsp;kudy povedou dráty, voda, odpad a&nbsp;další rozvody. Plná značka je předrozhodnutá, čárkovaná je návrh.</p>
+    <h1>Rozvody 3D</h1>
+    <p>Kde budou světla, vypínače a&nbsp;zásuvky a&nbsp;kudy povedou dráty a&nbsp;trubky. Plná značka je předrozhodnutá, čárkovaná je návrh.</p>
     <div id="sum"></div>
   </div>
   <div class="el-bar">
@@ -197,7 +197,8 @@ body{ overflow-x:hidden; }
     <details class="helpbox"><summary>Dráty a trubky: co je hotové a co jen návrh</summary><p>
       Trasy se překreslují samy podle toho, kam prvek posuneš. Po kliknutí na prvek se jeho trasa zvýrazní, po kliknutí na čáru se ukáže, co to je.
       <br><b>Už je na stavbě:</b> hlavní odpad pod deskou, dvě stoupačky a&nbsp;jímka (odečteno z&nbsp;fotek ze&nbsp;16.–18.&nbsp;9., přesnost asi ±30&nbsp;cm), vodovodní přípojka po šachtu.
-      <br><b>Podle projektu:</b> umístění koupelen, WC a&nbsp;dřezu, okapové svody a&nbsp;vsak.
+      <br><b>Podle projektu:</b> umístění WC, umyvadel, vany a&nbsp;dřezu, okapové svody a&nbsp;vsak.
+      <br><b>Rozhodnuto:</b> skříň u&nbsp;vchodu, pračka se&nbsp;sušičkou vedle vany, dešťovka zepředu podél domu dozadu do&nbsp;podzemní nádrže, kanálek z&nbsp;garáže bokem ven a&nbsp;do&nbsp;vsaku, krb bere vzduch z&nbsp;místnosti.
       <br><b>Dohodnuto, trasa je návrh:</b> příprava na klimatizaci (střecha → půda → chodba → kolem komína dolů), kabely ke kontaktům oken a&nbsp;dveří.
       <br><b>Jen návrh:</b> všechny dráty, voda v&nbsp;domě, topení, větrání, odvod vody z&nbsp;klimatizace a&nbsp;příprava plynu. Čáry ukazují odkud kam, ne přesné místo ve zdi. Před drážkováním je musí potvrdit řemeslník.</p></details>
     <div class="statusbar" id="status">Připojuji…</div>
@@ -208,6 +209,6 @@ body{ overflow-x:hidden; }
 <script type="importmap">
 { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/" } }
 </script>
-<script type="module" src="assets/elektro.js?v=2"></script>
+<script type="module" src="assets/elektro.js?v=3"></script>
 </body>
 </html>

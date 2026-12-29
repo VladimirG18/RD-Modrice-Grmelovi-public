@@ -178,7 +178,7 @@ V1 = {
     63: dict(name="Spotřebič – upřesnit", note="Ve výkresu bez popisu."), 53: dict(name="Pračka", note="V projektu je pračka tady, v 3D modelu v technické místnosti – rozhodnout."),
     38: dict(name="Nad linkou", h=1.15), 39: dict(name="Nad linkou", h=1.15), 41: dict(name="Lednice", h=1.9, note="Nad / za lednicí – podle zvoleného typu."),
     42: dict(name="Ostrůvek", h=.6), 44: dict(name="Data u TV", h=.5), 45: dict(name="TV obývák", h=1.1, note="Anténní kabel nebude, stačí datový (e-mail 29. 11.)."),
-    50: dict(name="Hlavní rozvaděč", x=7.45, z=-7.66, h=1.5, note="Skříň u vstupních dveří podle zadání (29. 12.); vedou z ní všechny dráty. Ve výkresu byla ve spíži. Mezi vchodem a dveřmi do garáže je asi 43 cm zdi – rozměr skříně ověřit."), 54: dict(h=1.2, note="Koupelnové zóny potvrdí elektrikář."), 60: dict(h=1.1), 62: dict(h=1.1), 59: dict(name="Venkovní zásuvka", h=.6),
+    50: dict(name="Hlavní rozvaděč", x=7.45, z=-7.66, h=1.5, note="Rozhodnuto: skříň bude u vchodu, vedou z ní všechny dráty. Mezi vchodem a dveřmi do garáže je asi 43 cm zdi – rozměr skříně ověřit."), 54: dict(h=1.2, note="Koupelnové zóny potvrdí elektrikář."), 60: dict(h=1.1), 62: dict(h=1.1), 59: dict(name="Venkovní zásuvka", h=.6),
     76: dict(h=2.4), 77: dict(h=2.4), 78: dict(h=2.4), 20: dict(name="U zrcadla"), 21: dict(name="LED schodiště", note="Výška není ve výkresu – upřesnit."), 22: dict(name="LED schodiště", note="Výška není ve výkresu – upřesnit."),
     16: dict(name="Pod horní skříňky"), 17: dict(name="Pod horní skříňky"), 8: dict(name="Kamera ulice"), 7: dict(name="Kamera vchod", h=2.3), 9: dict(name="Kamera zahrada"),
     57: dict(name="Data pracovna"),
@@ -240,7 +240,7 @@ P("loz-amb", "sw", 2, 3.59, -6.25, "Ložnice – nepřímé světlo", "Nepřím�
 P("smoke2", "smoke", 2, 4.9, -7.1, "Hlásič kouře", "Umístění a počet ověřit podle požárně bezpečnostního řešení.")
 P("ap2", "ap", 2, 6.1, -6.9, "Wi-Fi podkroví", "Datový kabel z rozvaděče.")
 P("tcin", "appl", 2, 7.6, -8.8, "Tepelné čerpadlo – vnitřní jednotka", "Podle polohy v modelu.", h=1.6)
-P("pracka", "sock2", 2, 7.6, -8.1, "Pračka + sušička", "Podle polohy v modelu.", h=1.1)
+P("pracka", "sock2", 2, .5, -7.68, "Pračka + sušička", "Vedle věže s pračkou, co nejdál od vany. Zóny v koupelně a chránič určí elektrikář.", h=1.1)
 P("fve", "appl", 2, 7.6, -9.55, "FVE – střídač a baterie", "Podle polohy v modelu.", h=1.1)
 P("rekup", "appl", 2, 5.1, -7.8, "Rekuperace", "Podle polohy v modelu.", h=1.6)
 P("vir", "appl", 2, 7.4, -.6, "Vířivka / sauna", "Zatím nerozhodnuto, jen příprava. Chránič a zóny určí elektrikář.", h=.5)
@@ -278,29 +278,25 @@ Q("huv", "huv", 1, 6.45, -10.5, "Vstup vody a hlavní uzávěr", "Podle situačn
 Q("wc102", "wc", 1, 6.07, -10.5, "WC", SAN, "pred")
 Q("umy102", "umy", 1, 5.65, -9.36, "Umyvadlo", SAN, "pred")
 Q("spr102", "sprcha", 1, 7.4, -10.1, "Sprcha", SAN, "pred")
-Q("pr102", "pracka", 1, 7.4, -9.4, "Pračka", "V projektu je pračka tady, v 3D modelu v technické místnosti – rozhodnout, druhou smazat.", "pred")
 Q("drez", "drez", 1, .5, -1.9, "Kuchyňský dřez", SAN + " Podle vybrané linky se může posunout.", "pred")
 Q("mycka", "mycka", 1, .5, -2.6, "Myčka", "Vedle dřezu; potvrdí se s kuchyní.")
 Q("koh", "kohout", 1, 2.67, .1, "Venkovní dřez / kohout na terase", "Venkovní dřez je v 3D modelu. Přívod nezámrzný nebo s vypouštěním na zimu.")
 Q("wc206", "wc", 2, .5, -6.95, "WC", SAN, "pred")
 Q("umy206", "umy", 2, 1.4, -7.42, "Umývátko", "Jen drobně v projektu, v 3D modelu není – potvrdit.")
 Q("vana", "vana", 2, .5, -9.41, "Vana", SAN, "pred")
-Q("spr203", "sprcha", 2, .5, -8.0, "Sprcha", SAN, "pred")
 Q("umy203a", "umy", 2, 3.5, -9.72, "Umyvadlo 1", SAN, "pred")
 Q("umy203b", "umy", 2, 3.5, -9.2, "Umyvadlo 2", SAN, "pred")
-Q("pr202", "pracka", 2, 7.6, -8.25, "Pračka", "Podle 3D modelu; v projektu je pračka dole u sprchy – rozhodnout, druhou smazat.")
 Q("koh202", "kohout", 2, 7.6, -7.85, "Výlevka / kohout v technické", "Hodí se na úklid a dopouštění topení.")
 Q("jimka", "jimka", 1, 9.35, -9.2, "Jímka na splašky", "Jímka 6,4 m³ je osazená (17. 9.). Odvětrání trubkou po fasádě nahoru dohodnuto 11. 12.", "pred", **F(-.15, -.7))
 Q("stupA", "stup", 1, .65, -7.05, "Odpad nahoru pod WC a koupelnu", FOTO, "pred", **F(0, 0))
 Q("stupB", "stup", 1, 6.1, -9.95, "Odpad pod WC dole", FOTO, "pred", **F(0, 0))
-Q("kanal", "kanal", 1, 9.4, -4.2, "Kanálek v garáži", "Nerozhodnuto: ven k dešťovce, do jímky, nebo vůbec. Změnu proti povolení probrat s projektantem.", **F(-.1, -.1))
+Q("kanal", "kanal", 1, 9.4, -4.2, "Kanálek v garáži", "Rozhodnuto: ven bokem skrz zeď a kolem domu dozadu do vsakovacího koše. Vsakování vody z garáže a změnu proti povolení probrat s projektantem.", "pred", **F(-.1, -.1))
 Q("acout", "acout", 2, 10.4, -6.9, "Klimatizace – venkovní jednotka", "Do budoucna, na střeše přes prostupovou tašku. Místo je odhad: strana mimo solární panely. Hlídat hluk k sousedům.", **F(2.95, 7.4))
 Q("rozd1", "rozd", 1, .5, -5.96, "Rozdělovač podlahovky 1. NP", "Místo je návrh – ve spíži se uvolnilo po elektrickém rozvaděči.")
 Q("rozd2", "rozd", 2, 5.65, -9.5, "Rozdělovač podlahovky podkroví", "Místo je návrh.")
 Q("zebrik", "zebrik", 2, 3.5, -8.35, "Žebřík na ručníky", "Podle poptávky doplňuje v koupelně podlahovku. Místo je návrh.")
 Q("hup", "hup", 1, 1.5, -12.9, "Plyn – hlavní uzávěr (HUP)", "Přípojka odložena na začátek roku 2027. Kotel teď nebude, jen příprava trasy.", "pred", **F(-.15, .5))
-Q("krbv", "krbv", 1, 3.45, -5.7, "Přívod vzduchu ke krbu", "Krbová vložka potřebuje vlastní přívod vzduchu zvenku. Trasa není v podkladech – ověřit u Jirky, co je v desce.", **F(0, 0))
-VZ = "Rekuperace je poptaná, rozvody zatím nejsou navržené. Tohle je jen představa, kde by ventil byl."
+VZ = "Projekt rekuperace se teprve nechá udělat. Do té doby je to jen představa, kde by ventil byl."
 for k, f, x, z, n, kk in (("103", 1, 1.2, -9.6, "Pracovna", "vin"), ("104a", 1, 6.6, -1.2, "Obývák", "vin"), ("104b", 1, 3.6, -1.2, "Obývák", "vin"), ("204", 2, 9.9, -8.6, "Dětský sever", "vin"), ("205", 2, 9.9, -3.0, "Dětský jih", "vin"), ("207", 2, 1.6, -3.6, "Ložnice", "vin"),
                        ("102", 1, 6.2, -9.4, "WC + sprcha", "vout"), ("kuch", 1, 1.2, -4.7, "Kuchyň", "vout"), ("203", 2, 1.4, -8.6, "Koupelna", "vout"), ("206", 2, 1.4, -6.95, "WC", "vout"), ("208", 2, 5.2, -4.5, "Šatna", "vout")):
     Q("vz" + k, kk, f, x, z, ("Čerstvý vzduch – " if kk == "vin" else "Odtah – ") + n, VZ)
@@ -312,11 +308,16 @@ Q("alarm", "alarm", 1, 6.72, -8.95, "Ústředna zabezpečení", "Místo pro budo
 Q("ss300", "ss300", 1, 11.7, -13.2, "Přípojková skříň SS300", "Společná se sousedem, potvrdilo EG.D 11. 9. Poloha je přibližná.", "pred", **F(-.15, .6))
 Q("fvep", "fvep", 2, 5.6, -7.4, "Solární panely – začátek kabelů", "Dodavatel ani počet panelů nejsou rozhodnuté; jde o trasu ze střechy do technické místnosti.", **F(2.95, 7.05))
 Q("svodsz", "svod", 1, .05, -11.35, "Okapový svod", "Podle situačního výkresu.", "pred", **F(-.15, .4))
-Q("svodsv", "svod", 1, 11.2, -11.35, "Okapový svod", "Podle situačního výkresu. Jak pokračuje voda ze severní strany do vsaku, z výkresu není jasné.", "pred", **F(-.15, .4))
+Q("svodsv", "svod", 1, 11.2, -11.35, "Okapový svod", "Voda zepředu povede podél boku domu dozadu do nádrže.", "pred", **F(-.15, .4))
 Q("svodjz", "svod", 1, .05, .35, "Okapový svod", "Podle situačního výkresu.", "pred", **F(-.15, .4))
 Q("svodjv", "svod", 1, 11.2, .35, "Okapový svod", "Podle situačního výkresu.", "pred", **F(-.15, .4))
 Q("vsak", "vsak", 1, 4.7, 3.35, "Vsak dešťové vody", "4× AS-KRECHT podle situačního výkresu.", "pred", **F(-.15, -.6))
 for i in items[FIRST:]: i["v"] = 2
+# 3. vlna: rozhodnutí rodiny (pračka v koupelně, nádrž na dešťovku)
+THIRD = len(items)
+Q("pr203", "pracka", 2, .5, -8.1, "Pračka, na ní sušička", "Rozhodnuto: v koupelně vedle vany místo sprchového koutu.", "pred")
+Q("nadrz", "nadrz", 1, 9.2, 3.3, "Nádrž na dešťovou vodu", "Rozhodnuto: dešťovka ze střechy půjde do podzemní nádrže. Místo, velikost a přepad do vsaku jsou můj návrh.", **F(-.15, -.6))
+for i in items[THIRD:]: i["v"] = 3
 
 keys = {i["key"] for i in items}
 for i in items:
@@ -326,6 +327,13 @@ for i in items:
 OLD = {"v1-50": dict(x=.45, z=-5.964, h=1.5, note=""), "v1-53": dict(name="Spotřebič ve sprše – upřesnit", note="Ve výkresu bez popisu (ohřívač, žebřík, pračka?)."),
        "n-tc": dict(x=3.3, z=-11.0), "n-ac104": dict(k="ac", x=7.45, z=-1.6, h=2.2, note="Zadání počítá s 5 vnitřními jednotkami; místnosti a místa jsou odhad."),
        **{f"n-ac{r}": dict(note="Místo je odhad.") for r in (103, 204, 205, 207)}}
+OLD3 = {"v1-50": dict(note="Skříň u vstupních dveří podle zadání (29. 12.); vedou z ní všechny dráty. Ve výkresu byla ve spíži. Mezi vchodem a dveřmi do garáže je asi 43 cm zdi – rozměr skříně ověřit."),
+        "n-pracka": dict(x=7.65, z=-8.1, h=1.1, note="Podle polohy v modelu."),
+        "r-kanal": dict(st="navrh", note="Nerozhodnuto: ven k dešťovce, do jímky, nebo vůbec. Změnu proti povolení probrat s projektantem."),
+        "r-svodsv": dict(note="Podle situačního výkresu. Jak pokračuje voda ze severní strany do vsaku, z výkresu není jasné."),
+        **{i["key"]: dict(note="Rekuperace je poptaná, rozvody zatím nejsou navržené. Tohle je jen představa, kde by ventil byl.") for i in items if i["key"].startswith("r-vz")}}
+GONE3 = ["v1-53", "r-pr102", "r-pr202", "r-spr203", "r-krbv"]      # pračka dole i v 202, sprcha v koupelně, vzduch ke krbu
+items = [i for i in items if i["key"] not in GONE3]
 rooms = [dict(id=r[0], f=r[1], name=r[2], y=r[3], c=r[4], r=r[5]) for r in ROOMS]
-(ROOT / "assets/elektro-navrh.json").write_text(json.dumps(dict(rooms=rooms, items=items, old=OLD), ensure_ascii=False, separators=(",", ":")).replace('},{"key"', '},\n{"key"'), encoding="utf-8")
+(ROOT / "assets/elektro-navrh.json").write_text(json.dumps(dict(rooms=rooms, items=items, old=OLD, old3=OLD3, gone3=GONE3), ensure_ascii=False, separators=(",", ":")).replace('},{"key"', '},\n{"key"'), encoding="utf-8")
 print(len(items), "prvků")
