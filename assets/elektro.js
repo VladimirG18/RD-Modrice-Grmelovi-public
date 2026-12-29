@@ -1,6 +1,8 @@
 /* ============================================================
    RD Modřice – Elektro 3D: rozmístění světel, vypínačů, zásuvek,
-   slaboproudu a stínění v černobílém modelu domu (elektro.html).
+   slaboproudu, stínění, vody, odpadu, klimatizace, topení a větrání
+   v černobílém modelu domu (elektro.html). Dráty a trubky počítá
+   assets/elektro-rozvody.js z polohy prvků, neukládají se.
 
    • Geometrie stěn se bere přímo z RDModrice.glb (vodorovné řezy
      trojúhelníků → svislé plochy stěn). Podle nich se prvky drží
@@ -13,7 +15,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { createStore, setStatusEl, esc, uid, myName, fold, fmtDate, todayISO } from './store.js';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { createStore, setStatusEl, esc, uid, myName, fold, fmtDate, todayISO } from './store.js?v=2';
+import { PICT } from './elektro-ikony.js?v=2';
+import { LINES, buildLines, clipSeg } from './elektro-rozvody.js?v=2';
 
 const $ = id => document.getElementById(id);
 const READONLY = new URLSearchParams(location.search).has('prohlizeni');
@@ -26,6 +33,11 @@ export const CATS = {
   sil:    { n:'400 V a spotřebiče', c:'#7c3aed' },
   slabo:  { n:'Data, kamery, čidla', c:'#15803d' },
   zal:    { n:'Žaluzie / stínění', c:'#0797a6' },
+  voda:   { n:'Voda a odpad', c:'#1d6fe0' },
+  klima:  { n:'Klimatizace (do budoucna)', c:'#0284c7' },
+  topeni: { n:'Topení, plyn, krb', c:'#c2410c' },
+  vzduch: { n:'Větrání', c:'#64748b' },
+  dest:   { n:'Dešťová voda', c:'#0f766e' },
 };
 export const KINDS = {
   light:  { n:'Stropní světlo', cat:'svetla', g:'x', m:'ceil' },
@@ -44,7 +56,7 @@ export const KINDS = {
   appl:   { n:'Vývod pro spotřebič', cat:'sil', g:'bolt', m:'wall', h:.5 },
   rd:     { n:'Rozvaděč', cat:'sil', g:'R', m:'wall', h:1.5 },
   wallbox:{ n:'Wallbox', cat:'sil', g:'W', m:'wall', h:1.2 },
-  ac:     { n:'Klimatizace (vnitřní jednotka)', cat:'sil', g:'K', m:'wall', h:2.2 },
+  ac:     { n:'Klimatizace (vnitřní jednotka)', cat:'klima', g:'K', m:'wall', h:2.2 },
   data:   { n:'Datová zásuvka', cat:'slabo', g:'D', m:'wall', h:.3 },
   tv:     { n:'TV', cat:'slabo', g:'TV', m:'wall', h:1.1 },
   ap:     { n:'Wi-Fi vysílač', cat:'slabo', g:'Wi', m:'ceil' },
@@ -54,6 +66,33 @@ export const KINDS = {
   bell:   { n:'Zvonek / videotelefon', cat:'slabo', g:'B', m:'wall', h:1.45 },
   zal:    { n:'Žaluzie – přívod k motoru', cat:'zal', g:'lines', m:'wall', h:2.4, w:1 },
   zalsw:  { n:'Ovladač žaluzií', cat:'zal', g:'ud', m:'wall', h:1.1 },
+  ss300:  { n:'Přípojková skříň', cat:'sil', g:'SS', m:'free', h:.8 },
+  fvep:   { n:'Solární panely – vývod', cat:'sil', g:'FV', m:'free', h:4 },
+  mag:    { n:'Kontakt okna / dveří (alarm)', cat:'slabo', g:'MK', m:'wall', h:2.15 },
+  alarm:  { n:'Ústředna zabezpečení', cat:'slabo', g:'Ú', m:'wall', h:1.6 },
+  umy:    { n:'Umyvadlo', cat:'voda', g:'U', m:'wall', h:.55 },
+  drez:   { n:'Dřez', cat:'voda', g:'DR', m:'wall', h:.5 },
+  wc:     { n:'WC', cat:'voda', g:'WC', m:'wall', h:.4 },
+  sprcha: { n:'Sprcha', cat:'voda', g:'S', m:'wall', h:1.1 },
+  vana:   { n:'Vana', cat:'voda', g:'VA', m:'wall', h:.6 },
+  pracka: { n:'Pračka', cat:'voda', g:'AP', m:'wall', h:.6 },
+  mycka:  { n:'Myčka', cat:'voda', g:'MY', m:'wall', h:.5 },
+  kohout: { n:'Kohout / výtok', cat:'voda', g:'V', m:'wall', h:.6 },
+  huv:    { n:'Hlavní uzávěr vody', cat:'voda', g:'HUV', m:'wall', h:.6 },
+  vs:     { n:'Vodoměrná šachta', cat:'voda', g:'VŠ', m:'free', h:.05 },
+  jimka:  { n:'Jímka', cat:'voda', g:'J', m:'free', h:.05 },
+  stup:   { n:'Odpad – svislé potrubí', cat:'voda', g:'ST', m:'free', h:0 },
+  kanal:  { n:'Podlahový kanálek', cat:'voda', g:'VP', m:'free', h:0 },
+  acc:    { n:'Klimatizace – stropní jednotka', cat:'klima', g:'KS', m:'ceil' },
+  acout:  { n:'Klimatizace – venkovní jednotka', cat:'klima', g:'KV', m:'free', h:4.4 },
+  rozd:   { n:'Rozdělovač podlahovky', cat:'topeni', g:'RP', m:'wall', h:.6 },
+  zebrik: { n:'Žebřík na ručníky', cat:'topeni', g:'OT', m:'wall', h:.6 },
+  hup:    { n:'Hlavní uzávěr plynu', cat:'topeni', g:'HUP', m:'free', h:.6 },
+  krbv:   { n:'Vzduch ke krbu', cat:'topeni', g:'KR', m:'free', h:0 },
+  vin:    { n:'Přívod čerstvého vzduchu', cat:'vzduch', g:'P', m:'ceil' },
+  vout:   { n:'Odtah vzduchu', cat:'vzduch', g:'O', m:'ceil' },
+  svod:   { n:'Okapový svod', cat:'dest', g:'DS', m:'free', h:.4 },
+  vsak:   { n:'Vsak dešťovky', cat:'dest', g:'VS', m:'free', h:.05 },
 };
 const ST = { pred:'Předrozhodnuto', navrh:'Návrh', ok:'Potvrzeno' };
 const ORDER = Object.keys(KINDS);
@@ -64,15 +103,28 @@ const fm = v => (Math.round(v * 100) / 100).toFixed(2).replace('.', ',');
 const r3 = v => Math.round(v * 1000) / 1000;
 
 /* ---------- stav ---------- */
-let ROOMS = [], SEED = [];
+let ROOMS = [], SEED = [], OLD = {};
 let items = [], byKey = new Map(), codes = new Map();
 let store = null, sel = null, adding = null, linking = false;
 let undo = [];
-const hiddenCats = new Set();
-const pref = Object.assign({ view:'3d', floor:1, room:'', wall:'S', solid:false, furn:false, koty:false }, (() => {
+const ELE = ['svetla', 'vyp', 'zas', 'sil', 'slabo', 'zal'], ELL = Object.keys(LINES).filter(l => LINES[l].g === 'e');
+/* rychlé volby: [název, značky, dráty/trubky] */
+const PRESETS = {
+  ele:  ['Elektro', ELE, ELL],
+  voda: ['Voda a odpad', ['voda'], ['sv', 'tv', 'cirk', 'odpad']],
+  kli:  ['Klimatizace', ['klima'], ['kli', 'kond']],
+  top:  ['Topení a větrání', ['topeni', 'vzduch'], ['top', 'podl', 'plyn', 'vzt']],
+  dest: ['Dešťovka', ['dest'], ['dest']],
+  vse:  ['Vše', Object.keys(CATS), Object.keys(LINES)],
+  nic:  ['Nic', [], []],
+};
+const offOf = k => ({ off:Object.keys(CATS).filter(c => !PRESETS[k][1].includes(c)), offL:Object.keys(LINES).filter(l => !PRESETS[k][2].includes(l)) });
+const DEF = offOf('ele');
+const pref = Object.assign({ view:'3d', floor:1, room:'', wall:'S', solid:false, furn:false, koty:false, names:false, sym:'pict', size:1.4, off:DEF.off, offL:DEF.offL }, (() => {
   try { return JSON.parse(localStorage.getItem('rdmodrice-elektro-pref')) || {}; } catch(e){ return {}; }
 })());
-const savePref = () => { try { localStorage.setItem('rdmodrice-elektro-pref', JSON.stringify(pref)); } catch(e){} };
+const hiddenCats = new Set(pref.off), hiddenLines = new Set(pref.offL);
+const savePref = () => { pref.off = [...hiddenCats]; pref.offL = [...hiddenLines]; try { localStorage.setItem('rdmodrice-elektro-pref', JSON.stringify(pref)); } catch(e){} };
 
 /* ============================================================ místnosti */
 const inRect = (r, x, z) => x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3];
@@ -201,7 +253,7 @@ function dimText(it){
   if(d.l){ const near = d.l.d <= d.r.d; out.push(`${fm(near ? d.l.d : d.r.d)} m ${refTxt(near ? d.l : d.r, near ? 'vlevo' : 'vpravo')}`); }
   if(d.x) out.push(`${fm(d.x.d)} m od ${d.x.n === 'západní' ? 'západní' : 'východní'} stěny`);
   if(d.z) out.push(`${fm(d.z.d)} m od ${d.z.n} stěny`);
-  out.push(it.m === 'ceil' ? `strop ${fm(it.h)} m` : `${fm(it.h)} m ${hTxt(it)}`);
+  out.push(it.m === 'ceil' ? `strop ${fm(it.h)} m` : it.h < 0 ? `${fm(-it.h)} m ${hTxt(it).replace('nad', 'pod')}` : `${fm(it.h)} m ${hTxt(it)}`);
   return out.join(' · ');
 }
 
@@ -218,7 +270,9 @@ function drawIcon(k, st){
   if(!solid){ x.lineWidth = 9; x.strokeStyle = col; x.setLineDash([16, 13]); shape(r - 3); x.stroke(); x.setLineDash([]); }
   x.strokeStyle = x.fillStyle = ink; x.lineWidth = 8;
   const L = (...p) => { x.beginPath(); p.forEach(([a, b], i) => i ? x.lineTo(R + a, R + b) : x.moveTo(R + a, R + b)); x.stroke(); };
-  switch(kk.g){
+  if(pref.sym === 'pict' && PICT[k]){
+    const q = 2.45; x.save(); x.translate(R - 12 * q, R - 12 * q); x.scale(q, q); x.lineWidth = 2.5; x.stroke(new Path2D(PICT[k])); x.restore();
+  } else switch(kk.g){
     case 'x': L([-17, -17], [17, 17]); L([17, -17], [-17, 17]); break;
     case 'ring': x.beginPath(); x.arc(R, R + 6, 14, 0, 7); x.stroke(); L([0, -26], [0, -9]); break;
     case 'dot': x.beginPath(); x.arc(R, R, 12, 0, 7); x.fill(); break;
@@ -235,7 +289,7 @@ function drawIcon(k, st){
   return c;
 }
 function icon(k, st){
-  const id = k + '|' + st;
+  const id = pref.sym + '|' + k + '|' + st;
   if(!iconCache.has(id)){ const c = drawIcon(k, st); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; iconCache.set(id, { url:c.toDataURL(), tex:t }); }
   return iconCache.get(id);
 }
@@ -265,7 +319,7 @@ const M = {
 };
 const G = { 1:{}, 2:{} };
 for(const f of [1, 2]) for(const k of ['walls', 'furn', 'doors', 'floor', 'cut']){ G[f][k] = new THREE.Group(); scene.add(G[f][k]); }
-const markers = new THREE.Group(), helpers = new THREE.Group(); scene.add(markers, helpers);
+const markers = new THREE.Group(), helpers = new THREE.Group(), pipes = new THREE.Group(); scene.add(pipes, markers, helpers);
 
 function addWall(f, geo){
   const g = G[f].walls;
@@ -393,8 +447,10 @@ function setOrtho(w0, h0){                                            // vejde s
 }
 function setupView(){
   const { w, h } = size(); renderer.setSize(w, h);
-  const room = roomById(pref.room), b = room ? bboxRoom(room) : fullBox;
+  const room = roomById(pref.room);
   if(room && pref.floor !== 0) pref.floor = room.f;
+  const b = room ? bboxRoom(room) : fullBox.slice();
+  if(!room && pref.view !== 'stena') items.forEach(i => { if(inView(i.f) && !hiddenCats.has(kd(i).cat)){ b[0] = Math.min(b[0], i.x - .4); b[1] = Math.min(b[1], i.z - .4); b[2] = Math.max(b[2], i.x + .4); b[3] = Math.max(b[3], i.z + .6); } });
   if(ctl) ctl.dispose();
   elev = null;
   const cx = (b[0] + b[2]) / 2, cz = (b[1] + b[3]) / 2, base = pref.floor === 2 ? 2.95 : 0;
@@ -430,7 +486,7 @@ function setupView(){
     clip.constant = 50; elev = { n, ax, room:room || VEN, f, out };
   }
   ctl.addEventListener('change', draw); ctl.update();
-  buildCut(); syncVis(); draw();
+  buildCut(); syncVis(); drawLines(); draw();
 }
 function syncVis(){
   const solid = pref.view !== '3d' || pref.solid;
@@ -480,12 +536,13 @@ const tmp = new THREE.Vector3();
 let pxMin = 15, pxMax = 30;
 function layoutMarkers(){
   const { h } = size();
-  pxMin = elev ? 15 : pref.view === 'plan' ? 13 : 14;
+  const k = pref.size * (pref.sym === 'pict' ? 1.35 : 1);
+  pxMin = (elev ? 15 : pref.view === 'plan' ? 13 : 14) * k; pxMax = 30 * k;
   for(const it of items){
     const m = mk.get(it.key); if(!m) continue;
     const vis = shown(it); m.s.visible = m.p.visible = vis; if(!vis) continue;
     const perPx = cam.isPerspectiveCamera ? 2 * Math.tan(cam.fov * Math.PI / 360) * cam.position.distanceTo(m.pos) / h : (cam.top - cam.bottom) / cam.zoom / h;
-    let px = Math.min(pxMax, Math.max(pxMin, .17 / perPx));
+    let px = Math.min(pxMax, Math.max(pxMin, .17 * k / perPx));
     if(it.k === 'spot' || it.k === 'orient') px *= .82;
     if(it === sel) px *= 1.35; m.px = px;
     const sz = px * perPx; m.s.scale.set(sz, sz, 1); m.s.renderOrder = it === sel ? 40 : 20;
@@ -494,6 +551,64 @@ function layoutMarkers(){
   }
 }
 const toScreen = v => { const { w, h } = size(); tmp.copy(v).project(cam); return { x:(tmp.x + 1) / 2 * w, y:(1 - tmp.y) / 2 * h, ok:tmp.z < 1 }; };
+
+/* ============================================================ dráty a trubky */
+let lines = [];
+const lineMat = {};
+for(const l in LINES) for(const v of ['', '+', '-']) lineMat[l + v] = new LineMaterial({ color:LINES[l].c, linewidth:LINES[l].w * (v === '+' ? 2 : 1), transparent:true, opacity:v === '-' ? .16 : l === 'podl' ? .55 : .92, depthTest:false, dashed:!!LINES[l].dash, dashSize:.18, gapSize:.1 });
+function calcLines(){ lines = buildLines(items, { pos:i => { const p = posOf(i); return [p.x, p.y, p.z]; }, room:itemRoom, cat:i => kd(i).cat, ceilY, ROOMS }); }
+/* co z tras je v aktuálním pohledu vidět: seznam kvádrů, null = všechno */
+function lineBoxes(){
+  const M = .14, r = roomById(pref.room);
+  if(elev){
+    const s = elev.n[0] || elev.n[1], R = elev.out ? [[-.02, -11.02, 11.25, .02]] : r.r;
+    return R.map(q => {
+      const b = [q[0] - M, r ? r.y - .3 : -1.5, q[1] - M, q[2] + M, r ? (r.c ? r.y + r.c + .3 : 8) : 8, q[3] + M], a = elev.ax, w = s > 0 ? q[a ? 1 : 0] : q[a ? 3 : 2];
+      // jen pás u té stěny, na kterou se díváme (u fasády pás před ní)
+      if(elev.out){ const W = s > 0 ? q[a ? 3 : 2] : q[a ? 1 : 0]; b[a] = W - (s > 0 ? .03 : 1.2); b[a + 3] = W + (s > 0 ? 1.2 : .03); }
+      else { b[a] = w - (s > 0 ? M : .35); b[a + 3] = w + (s > 0 ? .35 : M); }
+      return b;
+    });
+  }
+  if(r) return r.r.map(q => [q[0] - M, r.f === 1 ? -3 : 2.855, q[1] - M, q[2] + M, r.f === 1 ? 2.85 : 9, q[3] + M]);
+  return pref.floor === 0 ? null : [pref.floor === 1 ? [-99, -9, -99, 99, 2.85, 99] : [-99, 2.855, -99, 99, 99, 99]];
+}
+const segsOf = (L, boxes) => {
+  const out = [];
+  for(let i = 1; i < L.pts.length; i++){ const a = L.pts[i - 1], b = L.pts[i]; if(!boxes) out.push([a, b]); else boxes.forEach(B => { const s = clipSeg(a, b, B); if(s) out.push(s); }); }
+  return out;
+};
+let vseg = [];                                          // viditelné úseky pro klikání: {l, L, a, b}
+function drawLines(){
+  pipes.children.forEach(o => o.geometry.dispose()); pipes.clear(); vseg = [];
+  if(!cam || !lines.length) return;
+  const { w, h } = size(), boxes = lineBoxes(), g = {}, hot = sel && lines.some(L => !hiddenLines.has(L.l) && L.keys.includes(sel.key));
+  for(const L of lines){
+    if(hiddenLines.has(L.l)) continue;
+    const id = L.l + (hot ? (L.keys.includes(sel.key) ? '+' : '-') : '');
+    segsOf(L, boxes).forEach(([a, b]) => { (g[id] = g[id] || []).push(...a, ...b); vseg.push({ L, a, b }); });
+  }
+  for(const id in g){
+    const geo = new LineSegmentsGeometry(); geo.setPositions(g[id]);
+    const m = lineMat[id]; m.resolution.set(w, h);
+    const o = new LineSegments2(geo, m); if(m.dashed) o.computeLineDistances();
+    o.frustumCulled = false; o.renderOrder = id.endsWith('+') ? 12 : 10; pipes.add(o);
+  }
+}
+function pickLine(p){
+  let best = null; const V = new THREE.Vector3();
+  for(const s of vseg){
+    const a = toScreen(V.set(...s.a)), b = toScreen(V.set(...s.b)); if(!a.ok || !b.ok) continue;
+    const dx = b.x - a.x, dy = b.y - a.y, k = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+    const d = Math.hypot(a.x + dx * k - p.x, a.y + dy * k - p.y);
+    if(d < 8 && (!best || d < best.d)) best = { d, L:s.L };
+  }
+  return best && best.L;
+}
+function lineText(L){
+  const n = [...new Set(L.keys.map(k => byKey.get(k)).filter(Boolean).map(i => title(i)))];
+  return LINES[L.l].n + (n.length ? ': ' + n.slice(0, 4).join(', ') + (n.length > 4 ? ` a další (${n.length - 4})` : '') : '');
+}
 
 /* ============================================================ kóty v modelu */
 const dimMat = new THREE.LineBasicMaterial({ color:0x111111, depthTest:false }), linkMat = new THREE.LineBasicMaterial({ color:0xe8890c, depthTest:false });
@@ -514,16 +629,16 @@ function buildHelpers(){
     const rel = isSwitch(it) ? (it.ctl || []).map(k => byKey.get(k)).filter(Boolean) : items.filter(s => (s.ctl || []).includes(it.key));
     rel.filter(shown).forEach(o => seg(p, posOf(o), linkMat));
   }
-  if(pref.koty && (elev || pref.room)) for(const it of items) if(it !== sel && shown(it)){
+  if((pref.koty || pref.names) && (elev || pref.room)) for(const it of items) if(it !== sel && shown(it)){
     const d = dims(it), near = d.l && (d.l.d <= d.r.d ? '⇤' + fm(d.l.d) : fm(d.r.d) + '⇥');
-    labels.push({ pos:posOf(it), it, html:(near ? near + ' ' : d.x && d.z ? `${fm(d.x.d)}×${fm(d.z.d)} ` : '') + '↕' + fm(it.h), cls:'chip' });
+    labels.push({ pos:posOf(it), it, html:[pref.names && esc(title(it)), pref.koty && (near ? near + ' ' : d.x && d.z ? `${fm(d.x.d)}×${fm(d.z.d)} ` : '') + '↕' + fm(it.h)].filter(Boolean).join('<br>'), cls:'chip' });
   }
   overlay.innerHTML = labels.map(l => `<span class="el-lab ${l.cls}">${l.html}</span>`).join('');
 }
 function layoutLabels(){
   labels.forEach((l, i) => {
     const el = overlay.children[i], s = toScreen(l.pos); let dy = 0;
-    if(l.cls === 'chip') dy = (mk.get(l.it.key)?.px || 16) / 2 + 8; else if(l.cls === 'dim hh') dy = -26;
+    if(l.cls === 'chip') dy = (mk.get(l.it.key)?.px || 16) / 2 + (pref.koty && pref.names ? 14 : 8); else if(l.cls === 'dim hh') dy = -26;
     el.style.transform = `translate(-50%,-50%) translate(${s.x}px,${s.y + dy}px)`; el.style.display = s.ok ? '' : 'none';
   });
 }
@@ -592,7 +707,7 @@ function poseFrom(it, p){
   let x, z, h = it.h;
   if(elev){
     const q = hitPlane(r, elev.ax, elev.ax === 0 ? it.x : it.z); if(!q) return null;
-    x = elev.ax === 0 ? it.x : q.x; z = elev.ax === 0 ? q.z : it.z; if(m === 'free') h = Math.max(.05, step5(q.y - y0));
+    x = elev.ax === 0 ? it.x : q.x; z = elev.ax === 0 ? q.z : it.z; if(m === 'free') h = Math.max(-2.5, step5(q.y - y0));
   } else {
     const q = hitPlane(r, 1, pref.view === 'plan' ? y0 : y0 + it.h); if(!q) return null; x = q.x; z = q.z;
   }
@@ -621,17 +736,17 @@ stage.addEventListener('pointerdown', e => {
 const poseKeys = it => ({ x:it.x, z:it.z, h:it.h, n:it.n ? it.n.slice() : null, m:it.m, f:it.f });
 stage.addEventListener('pointermove', e => {
   const p = evPt(e);
-  if(!drag){ if(e.pointerType !== 'touch' && e.target === cv){ const h = pick(p); cv.style.cursor = adding ? 'crosshair' : h ? 'pointer' : ''; cv.title = h ? `${codes.get(h.key) || ''} ${h.name || kd(h).n}` : ''; } return; }
+  if(!drag){ if(e.pointerType !== 'touch' && e.target === cv){ const h = pick(p); cv.style.cursor = adding ? 'crosshair' : h ? 'pointer' : ''; const L = !h && pickLine(p); cv.title = h ? `${codes.get(h.key) || ''} ${h.name || kd(h).n}` : L ? lineText(L) : ''; } return; }
   if(!drag.moved && Math.hypot(p.x - drag.p.x, p.y - drag.p.y) < 5) return;
   if(!drag.moved){ drag.moved = true; if(drag.it) select(drag.it, false); }
   if(!drag.it) return;
   const np = poseFrom(drag.it, p); if(!np) return;
-  Object.assign(drag.it, np); placeMarker(drag.it); buildHelpers(); liveDims(); draw();
+  Object.assign(drag.it, np); placeMarker(drag.it); calcLines(); drawLines(); buildHelpers(); liveDims(); draw();
 });
 function endDrag(cancel){
   const { it, prev, moved } = drag;
   if(!moved) return;
-  if(cancel){ Object.assign(it, prev); placeMarker(it); buildHelpers(); draw(); return; }
+  if(cancel){ Object.assign(it, prev); placeMarker(it); calcLines(); drawLines(); buildHelpers(); draw(); return; }
   if(JSON.stringify(prev) !== JSON.stringify(poseKeys(it))) save(it, poseKeys(it), prev);
   refresh();
 }
@@ -648,6 +763,7 @@ addEventListener('pointerup', e => {
     return;
   }
   if(d.hit && d.hit.st === 'ok' && d.hit !== sel && !READONLY) toast('Prvek je potvrzený, proto nejde posouvat. Odemkneš ho změnou stavu.');
+  if(!d.hit){ const L = pickLine(d.p); if(L) return toast(lineText(L)); }
   select(d.hit || null);
 });
 addEventListener('pointercancel', e => { pts.delete(e.pointerId); if(drag && drag.it) endDrag(true); drag = null; });
@@ -716,10 +832,10 @@ function makeCodes(){
 const title = it => it.name || kd(it).n;
 function select(it, focusPanel = true){
   if(linking && it !== sel) setLinking(false);
-  sel = it; buildHelpers(); renderPanel(); draw();
+  sel = it; drawLines(); buildHelpers(); renderPanel(); draw();
   if(it && focusPanel && innerWidth < 900) $('panel').scrollTop = 0;
 }
-function refresh(){ makeCodes(); syncMarkers(); buildHelpers(); renderPanel(); renderChips(); draw(); }
+function refresh(){ makeCodes(); syncMarkers(); calcLines(); drawLines(); buildHelpers(); renderPanel(); renderChips(); draw(); }
 function liveDims(){ const el = $('pDims'); if(el && sel) el.textContent = dimText(sel); }
 
 function renderPanel(){
@@ -740,7 +856,7 @@ function renderPanel(){
       <label>Poznámka<textarea id="pNote" rows="2">${esc(it.note || '')}</textarea></label></details>`}
     <div class="el-acts">${it.n ? '<button class="btn" id="pWall">▤ Pohled na stěnu</button>' : ''}${READONLY ? '' : '<button class="btn" id="pDup">⧉ Kopie</button><button class="btn el-del" id="pDel">🗑 Smazat</button>'}</div>`;
   const on = (id, ev, f) => { const x = $(id); if(x) x.addEventListener(ev, f); };
-  const val = id => { const v = parseFloat($(id).value.replace(',', '.')); return isFinite(v) && v >= 0 ? v : null; };
+  const val = (id, neg) => { const v = parseFloat($(id).value.replace(',', '.').replace('−', '-')); return isFinite(v) && (neg || v >= 0) ? v : null; };
   on('pClose', 'click', () => select(null));
   const along = (t) => patch(it, d.ax === 0 ? { z:r3(t) } : { x:r3(t) });
   const lim = v => v !== null && v <= d.l.d + d.r.d;
@@ -748,7 +864,7 @@ function renderPanel(){
   on('nR', 'change', () => { const v = val('nR'); if(lim(v)) along(d.r.at - d.right * v); else renderPanel(); });
   on('nX', 'change', () => { const v = val('nX'); if(v !== null) patch(it, { x:r3(d.x.at + (d.x.n === 'západní' ? v : -v)) }); });
   on('nZ', 'change', () => { const v = val('nZ'); if(v !== null) patch(it, { z:r3(d.z.at + (d.z.n === 'severní' ? v : -v)) }); });
-  on('nH', 'change', () => { const v = val('nH'); if(v !== null) patch(it, { h:r3(it.k === 'zal' ? v : clampH(it.f, it.x, it.z, it.n, v)) }); });
+  on('nH', 'change', () => { const v = val('nH', it.m === 'free'); if(v !== null) patch(it, { h:r3(it.m === 'free' ? Math.max(-3, Math.min(8, v)) : it.k === 'zal' ? v : clampH(it.f, it.x, it.z, it.n, v)) }); });
   on('nW', 'change', () => { const v = val('nW'); if(v) patch(it, { w:Math.min(v, 6) }); });
   el.querySelectorAll('[data-st]').forEach(b => b.onclick = () => patch(it, { st:b.dataset.st }));
   el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => goTo(byKey.get(b.dataset.go)));
@@ -759,7 +875,9 @@ function renderPanel(){
     const k = $('pKind').value, m = KINDS[k].m, p = { k };
     if(KINDS[k].w && !it.w) p.w = KINDS[k].w;
     if(m === 'ceil' && it.m !== 'ceil'){ p.m = 'ceil'; if(it.n){ p.x = r3(it.x + it.n[0] * .5); p.z = r3(it.z + it.n[1] * .5); } p.n = null; p.h = r3(ceilY(it.f, p.x ?? it.x, p.z ?? it.z) - floorY(it)); }
-    if(m === 'wall' && it.m === 'ceil'){ const s = snapWall(it.f, it.x, it.z, floorY(it) + KINDS[k].h, 6); if(s) Object.assign(p, wallPose(it.f, s.fc, s.t, KINDS[k].h)); }
+    if(m === 'free' && it.m !== 'free'){ p.m = 'free'; p.n = null; }
+    if(m === 'ceil' && it.m === 'free') p.n = null;
+    if(m === 'wall' && it.m !== 'wall'){ const s = snapWall(it.f, it.x, it.z, floorY(it) + KINDS[k].h, 6); if(s) Object.assign(p, wallPose(it.f, s.fc, s.t, KINDS[k].h)); }
     patch(it, p);
   });
   const det = el.querySelector('.el-more'); if(det) det.ontoggle = () => { renderPanel.open = det.open; };
@@ -825,11 +943,19 @@ function renderList(){
   el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => goTo(byKey.get(b.dataset.go)));
 }
 function renderChips(){
+  const same = (S, L) => S.size === L.length && L.every(k => S.has(k));
+  $('presets').innerHTML = Object.keys(PRESETS).map(k => { const o = offOf(k); return `<button data-p="${k}" class="${same(hiddenCats, o.off) && same(hiddenLines, o.offL) ? 'on' : ''}">${PRESETS[k][0]}</button>`; }).join('');
+  $('presets').querySelectorAll('button').forEach(b => b.onclick = () => {
+    const o = offOf(b.dataset.p); hiddenCats.clear(); hiddenLines.clear(); o.off.forEach(c => hiddenCats.add(c)); o.offL.forEach(l => hiddenLines.add(l)); chipsChanged();
+  });
   $('chips').innerHTML = Object.entries(CATS).map(([k, c]) => `<button class="el-chip ${hiddenCats.has(k) ? 'off' : ''}" data-c="${k}" aria-pressed="${!hiddenCats.has(k)}" style="--c:${c.c}"><i></i>${c.n} <b>${items.filter(it => kd(it).cat === k && (pref.floor === 0 || it.f === pref.floor)).length}</b></button>`).join('');
-  $('chips').querySelectorAll('button').forEach(b => b.onclick = () => { const k = b.dataset.c; hiddenCats.has(k) ? hiddenCats.delete(k) : hiddenCats.add(k); if(sel && !shown(sel)) sel = null; refresh(); });
+  $('lchips').innerHTML = Object.entries(LINES).map(([k, l]) => `<button class="el-chip ln ${hiddenLines.has(k) ? 'off' : ''}" data-l="${k}" aria-pressed="${!hiddenLines.has(k)}" style="--c:${l.c}"><i class="${l.dash ? 'dash' : ''}"></i>${l.n}</button>`).join('');
+  $('chips').querySelectorAll('button').forEach(b => b.onclick = () => { const k = b.dataset.c; hiddenCats.has(k) ? hiddenCats.delete(k) : hiddenCats.add(k); chipsChanged(); });
+  $('lchips').querySelectorAll('button').forEach(b => b.onclick = () => { const k = b.dataset.l; hiddenLines.has(k) ? hiddenLines.delete(k) : hiddenLines.add(k); chipsChanged(); });
   const n = s => items.filter(i => i.st === s).length;
   $('sum').innerHTML = `<span><b>${n('ok')}</b> potvrzeno</span><span><b>${n('pred')}</b> předrozhodnuto</span><span><b>${n('navrh')}</b> návrhů</span>`;
 }
+function chipsChanged(){ if(sel && !shown(sel)) sel = null; savePref(); refresh(); }
 $('q').addEventListener('input', renderList);
 document.querySelectorAll('[data-list]').forEach(b => b.onclick = () => { listMode = b.dataset.list; renderList(); });
 
@@ -845,7 +971,8 @@ function syncBar(){
   document.querySelectorAll('[data-wall]').forEach(b => { b.classList.toggle('on', b.dataset.wall === pref.wall); });
   $('room').innerHTML = `<option value="">${pref.view === 'stena' ? 'Venku – fasáda' : 'Celé patro'}</option>` + [1, 2].map(f => `<optgroup label="${f === 1 ? '1. NP' : 'Podkroví'}">${ROOMS.filter(r => r.f === f && r.id !== 'SCH').map(r => `<option value="${r.id}">${esc(roomLabel(r))}</option>`).join('')}</optgroup>`).join('');
   $('room').value = pref.room;
-  $('tSolid').checked = pref.solid; $('tSolidL').hidden = pref.view !== '3d'; $('tFurn').checked = pref.furn; $('tKoty').checked = pref.koty;
+  $('tSolid').checked = pref.solid; $('tSolidL').hidden = pref.view !== '3d'; $('tFurn').checked = pref.furn; $('tKoty').checked = pref.koty; $('tNames').checked = pref.names; $('size').value = Math.round(pref.size * 100);
+  document.querySelectorAll('[data-sym]').forEach(b => b.classList.toggle('on', b.dataset.sym === pref.sym));
 }
 document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
   if(b.dataset.view === 'stena' && sel && sel.n) return lookAtWall(sel);
@@ -857,6 +984,10 @@ $('room').onchange = () => { pref.room = $('room').value; if(sel && itemRoom(sel
 $('tSolid').onchange = e => { pref.solid = e.target.checked; savePref(); syncVis(); draw(); };
 $('tFurn').onchange = e => { pref.furn = e.target.checked; savePref(); syncVis(); draw(); };
 $('tKoty').onchange = e => { pref.koty = e.target.checked; savePref(); if(pref.koty && !elev && !pref.room) toast('Kóty všech prvků se ukážou, když vybereš místnost nebo pohled na stěnu.'); buildHelpers(); draw(); };
+$('tNames').onchange = e => { pref.names = e.target.checked; savePref(); if(pref.names && !elev && !pref.room) toast('Názvy se ukážou, když vybereš místnost nebo pohled na stěnu.'); buildHelpers(); draw(); };
+document.querySelectorAll('[data-sym]').forEach(b => b.onclick = () => { pref.sym = b.dataset.sym; savePref(); syncBar(); renderPalette(); refresh(); });
+$('layers').open = !!pref.layers; $('layers').ontoggle = () => { pref.layers = $('layers').open; savePref(); };
+$('size').oninput = e => { pref.size = e.target.value / 100; savePref(); draw(); };
 $('fit').onclick = setupView;
 $('undo').onclick = doUndo;
 const zoom = k => { if(cam.isPerspectiveCamera) cam.position.sub(ctl.target).multiplyScalar(1 / k).add(ctl.target); else { cam.zoom = Math.min(20, Math.max(.4, cam.zoom * k)); cam.updateProjectionMatrix(); } ctl.update(); draw(); };
@@ -864,12 +995,15 @@ $('zin').onclick = () => zoom(1.3); $('zout').onclick = () => zoom(1 / 1.3);
 new ResizeObserver(() => {
   if(!cam) return; const { w, h } = size(); renderer.setSize(w, h);
   if(cam.isPerspectiveCamera) cam.aspect = w / h; else { const hh = (cam.top - cam.bottom) / 2; cam.left = -hh * w / h; cam.right = hh * w / h; }
-  cam.updateProjectionMatrix(); draw();
+  cam.updateProjectionMatrix(); pipes.children.forEach(o => o.material.resolution.set(w, h)); draw();
 }).observe(stage);
 
 /* paleta nových prvků */
+function renderPalette(){
 $('palette').innerHTML = Object.entries(CATS).map(([c, C]) => `<div><h4 style="color:${C.c}">${C.n}</h4>${ORDER.filter(k => KINDS[k].cat === c).map(k => `<button data-add="${k}">${icoImg(k)}${KINDS[k].n}</button>`).join('')}</div>`).join('');
 $('palette').querySelectorAll('[data-add]').forEach(b => b.onclick = () => { $('palette').hidden = true; select(null); hiddenCats.delete(KINDS[b.dataset.add].cat); renderChips(); setAdding(b.dataset.add); });
+}
+renderPalette();
 $('addBtn').onclick = e => { e.stopPropagation(); $('palette').hidden = !$('palette').hidden; };
 addEventListener('click', e => { if(!e.target.closest('#palette')) $('palette').hidden = true; });
 
@@ -884,7 +1018,11 @@ function toast(t, act, fn){
 function planSVG(f){
   const y = f === 1 ? 1 : 3.95, out = [];
   for(const e of faces(f, y)) out.push(e.ax === 0 ? `M${e.v} ${r3(e.a)}V${r3(e.b)}` : `M${r3(e.a)} ${e.v}H${r3(e.b)}`);
-  const L = items.filter(i => i.f === f && !hiddenCats.has(kd(i).cat)), S = .19, used = [];
+  const L = items.filter(i => i.f === f && !hiddenCats.has(kd(i).cat)), S = .19 * Math.min(1.8, Math.max(.8, pref.size)), used = [];
+  const box = [f === 1 ? [-99, -9, -99, 99, 2.85, 99] : [-99, 2.855, -99, 99, 99, 99]], g = {};
+  lines.forEach(l => { if(!hiddenLines.has(l.l)) segsOf(l, box).forEach(([a, b]) => { if(Math.hypot(a[0] - b[0], a[2] - b[2]) > .005) (g[l.l] = g[l.l] || []).push(`M${r3(a[0])} ${r3(a[2])}L${r3(b[0])} ${r3(b[2])}`); }); });
+  const lp = Object.entries(g).map(([l, d]) => `<path d="${d.join('')}" fill="none" stroke="${LINES[l].c}" stroke-width="${LINES[l].w * .009}" stroke-opacity=".75" ${LINES[l].dash ? 'stroke-dasharray=".12 .07"' : ''}/>`).join('');
+  const vb = [-.7, -11.9, 11.9, 1.2]; L.forEach(i => { vb[0] = Math.min(vb[0], i.x - .5); vb[1] = Math.min(vb[1], i.z - .5); vb[2] = Math.max(vb[2], i.x + .5); vb[3] = Math.max(vb[3], i.z + .5); });
   const marks = L.map(it => {
     let x = it.x + (it.n ? it.n[0] * S * .55 : 0), z = it.z + (it.n ? it.n[1] * S * .55 : 0);
     // prvky nad sebou / vedle sebe rozestoupit směrem do místnosti
@@ -893,14 +1031,15 @@ function planSVG(f){
     return `<image href="${icon(it.k, it.st).url}" x="${r3(x - S / 2)}" y="${r3(z - S / 2)}" width="${S}" height="${S}"/><text x="${r3(x + S * .5)}" y="${r3(z - S * .22)}">${codes.get(it.key).split('/')[1]}</text>`;
   }).join('');
   const names = ROOMS.filter(r => r.f === f && r.id !== 'SCH').map(r => { const b = r.r[0]; return `<text class="rn" x="${(b[0] + b[2]) / 2}" y="${(b[1] + b[3]) / 2 + .3}" text-anchor="middle">${esc(/^\d/.test(r.id) ? r.id : r.name)}</text>`; }).join('');
-  return `<svg viewBox="-.7 -11.9 12.6 13.1" xmlns="http://www.w3.org/2000/svg"><path d="${out.join('')}" fill="none" stroke="#000" stroke-width=".035" stroke-linecap="square"/>${names}${marks}</svg>`;
+  return `<svg viewBox="${vb[0]} ${vb[1]} ${r3(vb[2] - vb[0])} ${r3(vb[3] - vb[1])}" xmlns="http://www.w3.org/2000/svg"><path d="${out.join('')}" fill="none" stroke="#000" stroke-width=".035" stroke-linecap="square"/>${lp}${names}${marks}</svg>`;
 }
 $('print').onclick = () => {
   const cats = Object.keys(CATS).filter(c => !hiddenCats.has(c)), L = items.filter(i => !hiddenCats.has(kd(i).cat));
   const kinds = ORDER.filter(k => L.some(i => i.k === k));
   const head = t => `<h2>${t}</h2>`;
-  $('printArea').innerHTML = `<h1>RD Modřice – rozmístění elektra</h1>
-    <p>Stav k ${fmtDate(todayISO(), { year:true })}${cats.length < 6 ? ' · jen: ' + cats.map(c => CATS[c].n).join(', ') : ''}. Kóty jsou přibližné, měřené k hrubým stěnám modelu a k podlaze. Koupelnové zóny, jištění a počty obvodů určí elektrikář. Pořadová čísla platí pro tento výtisk.</p>
+  $('printArea').innerHTML = `<h1>RD Modřice – elektro a rozvody</h1>
+    <p>Stav k ${fmtDate(todayISO(), { year:true })}${cats.length < Object.keys(CATS).length ? ' · jen: ' + cats.map(c => CATS[c].n).join(', ') : ''}. Kóty jsou přibližné, měřené k hrubým stěnám modelu a k podlaze. Koupelnové zóny, jištění a počty obvodů určí elektrikář. Pořadová čísla platí pro tento výtisk. Dráty a trubky jsou schematické, přesnou trasu určí řemeslník.</p>
+    ${hiddenLines.size < Object.keys(LINES).length ? `<p>${Object.entries(LINES).filter(([l]) => !hiddenLines.has(l)).map(([, l]) => `<span style="white-space:nowrap;margin-right:9pt"><span style="display:inline-block;width:16pt;border-top:2.5pt ${l.dash ? 'dashed' : 'solid'} ${l.c};vertical-align:middle"></span> ${l.n}</span>`).join(' ')}</p>` : ''}
     <table class="cnt"><tr><th>Druh</th><th>1. NP</th><th>Podkroví</th><th>Celkem</th></tr>${kinds.map(k => { const a = L.filter(i => i.k === k && i.f === 1).length, b = L.filter(i => i.k === k && i.f === 2).length; return `<tr><td>${icoImg(k)} ${KINDS[k].n}</td><td>${a || '–'}</td><td>${b || '–'}</td><td><b>${a + b}</b></td></tr>`; }).join('')}</table>
     <p>Plná značka = předrozhodnuto, čárkovaná = návrh, s fajfkou = potvrzeno.</p>
     <section>${head('Půdorys 1. NP')}${planSVG(1)}</section><section>${head('Půdorys podkroví')}${planSVG(2)}</section>
@@ -918,31 +1057,44 @@ $('share').onclick = async () => {
   catch(e){ if(e.name !== 'AbortError') prompt('Odkaz k prohlížení:', u); }
 };
 
+/* 2. vlna (voda, klimatizace…): doplní nové prvky a posune jen ty staré, na které mezitím nikdo nesáhl */
+function upgradeV2(list){
+  const by = new Map(list.map(i => [i.key, i])), eq = (a, b) => JSON.stringify(a ?? '') === JSON.stringify(b ?? ''), update = [];
+  for(const [k, o] of Object.entries(OLD)){
+    const cur = by.get(k), neu = SEED.find(i => i.key === k);
+    if(!cur || !neu || cur.st === 'ok' || !Object.keys(o).every(q => eq(cur[q], o[q]))) continue;
+    const p = {}; [...Object.keys(o), ...('x' in o ? ['m', 'n', 'h'] : [])].forEach(q => { p[q] = neu[q] ?? null; });
+    update.push([cur.id, p]);
+  }
+  return { add:SEED.filter(i => i.v === 2 && !by.has(i.key)), update };
+}
+
 /* ============================================================ start */
 if(READONLY) document.body.classList.add('el-ro');
 try {
   const [nav, gltf] = await Promise.all([
-    fetch('assets/elektro-navrh.json?v=1').then(r => { if(!r.ok) throw new Error('navrh ' + r.status); return r.json(); }),
+    fetch('assets/elektro-navrh.json?v=2').then(r => { if(!r.ok) throw new Error('navrh ' + r.status); return r.json(); }),
     new GLTFLoader().loadAsync('RDModrice.glb', e => { if(e.total) $('fill').style.width = Math.min(100, e.loaded / e.total * 100) + '%'; }),
   ]);
-  ROOMS = nav.rooms; SEED = nav.items.map(i => ({ ...i, ts:Date.now() }));
+  ROOMS = nav.rooms; OLD = nav.old || {}; SEED = nav.items.map(i => ({ ...i, ts:Date.now() }));
   if(pref.room && !roomById(pref.room)) pref.room = '';
   buildModel(gltf.scene);
   applyPref();
   $('load').remove();
-  store = await createStore({ coll:'elektro', localKey:'rdmodrice-elektro-v1', label:'Prvky', seed:READONLY ? null : SEED,
+  store = await createStore({ coll:'elektro', localKey:'rdmodrice-elektro-v1', label:'Prvky', seed:READONLY ? null : SEED, upgrade:READONLY ? null : { id:'v2', fn:upgradeV2 },
     onStatus:setStatusEl($('status')),
     onItems:list => {
       const cur = drag && drag.it && drag.moved ? drag.it : null, sk = pendingSel || (sel && sel.key);
       if(READONLY && !list.length) list = SEED.map(i => ({ ...i, id:i.key }));
+      if(READONLY && !list.some(i => i.v === 2)){ const u = upgradeV2(list); u.update.forEach(([id, p]) => Object.assign(list.find(i => i.id === id), p)); list = list.concat(u.add.map(i => ({ ...i, id:i.key }))); }
       items = list.filter(i => i.key && i.k).map(i => { const o = cur && cur.key === i.key ? cur : i; o.n = o.n || null; return o; });
       byKey = new Map(items.map(i => [i.key, i]));
       const s = byKey.get(sk) || null; if(pendingSel && s) pendingSel = null;
       const typing = document.activeElement && $('detail').contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName) && s && sel && s.key === sel.key;
-      sel = s; makeCodes(); syncMarkers(); buildHelpers(); renderChips(); typing ? renderList() : renderPanel(); draw();
+      sel = s; makeCodes(); syncMarkers(); calcLines(); drawLines(); buildHelpers(); renderChips(); typing ? renderList() : renderPanel(); draw();
     } });
 } catch(e){
   console.error(e);
   if($('load')) $('load').innerHTML = '<div>Model se nepodařilo načíst. Zkus stránku obnovit.</div>';
 }
-window.__el = { get items(){ return items; }, get cam(){ return cam; }, toScreen, posOf, dims, dimText, mk, pref, goTo };
+window.__el = { get items(){ return items; }, get cam(){ return cam; }, toScreen, posOf, dims, dimText, mk, pref, goTo, get lines(){ return lines; }, calcLines, drawLines };

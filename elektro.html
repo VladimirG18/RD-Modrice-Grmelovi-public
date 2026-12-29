@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>RD Modřice – Elektro 3D</title>
-<meta name="description" content="Rozmístění světel, vypínačů, zásuvek, kamer a žaluzií v modelu domu s kótami pro elektrikáře." />
+<meta name="description" content="Rozmístění světel, vypínačů, zásuvek, kamer a žaluzií, dráty, voda, odpad, příprava klimatizace, topení a větrání v modelu domu s kótami." />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%A0%3C/text%3E%3C/svg%3E" />
 <script>(function(){try{var t=localStorage.getItem('rdmodrice-theme');if(!t){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.setAttribute('data-theme',t)}catch(e){}})();</script>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -28,7 +28,12 @@ body{ overflow-x:hidden; }
 .el-chips{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
 .el-chip{ display:inline-flex; gap:7px; align-items:center; border:1px solid var(--border); background:var(--surface); color:var(--text); border-radius:99px; padding:5px 11px; font:500 .8rem Inter,sans-serif; cursor:pointer; }
 .el-chip i{ width:11px; height:11px; border-radius:50%; background:var(--c); } .el-chip.off{ opacity:.45; text-decoration:line-through; } .el-chip b{ color:var(--muted); font-weight:600; }
-.el-main{ display:grid; grid-template-columns:minmax(0,1fr) 350px; gap:12px; height:calc(100dvh - 232px); min-height:520px; }
+.el-lb{ font-size:.78rem; font-weight:700; color:var(--muted); } .el-bar2 .el-lb:not(:first-child){ margin-left:8px; }
+.el-chips > span:not(.el-lb){ display:contents; } .el-chips{ align-items:center; } .el-chips .el-lb{ min-width:92px; }
+.el-chip.ln i{ width:20px; height:4px; border-radius:3px; } .el-chip.ln i.dash{ background:repeating-linear-gradient(90deg,var(--c) 0 5px,transparent 5px 8px); }
+.el-size{ display:inline-flex; gap:7px; align-items:center; font-size:.84rem; min-height:38px; margin-left:8px; } .el-size input{ width:130px; } .el-size b{ font-size:1.15rem; }
+.el-layers > summary{ cursor:pointer; font-size:.82rem; font-weight:600; color:var(--accent-ink); margin-bottom:8px; }
+.el-main{ display:grid; grid-template-columns:minmax(0,1fr) 350px; gap:12px; height:calc(100dvh - 254px); min-height:520px; }
 #stage{ position:relative; border:1px solid var(--border); border-radius:14px; overflow:hidden; background:#eef0f3; user-select:none; -webkit-user-select:none; }
 #stage canvas{ display:block; touch-action:none; outline:none; }
 #overlay{ position:absolute; inset:0; pointer-events:none; overflow:hidden; }
@@ -69,7 +74,7 @@ body{ overflow-x:hidden; }
 .el-foot{ margin-top:12px; }
 .el-ro .el-edit{ display:none !important; }
 #printArea{ display:none; }
-@media (max-width:900px){ .el-main{ grid-template-columns:1fr; height:auto; } #stage{ height:62dvh; min-height:340px; } #panel{ max-height:none; overflow:visible; } .el-lh{ position:static; } #palette{ position:fixed; left:4vw; right:4vw; top:12vh; width:auto; } .el-sp{ display:none; } #sum{ margin-left:0; } }
+@media (max-width:900px){ .el-bar2 .el-seg{ max-width:100%; overflow-x:auto; } .el-bar2 .el-seg button{ white-space:nowrap; } .el-bar2 .el-lb:not(:first-child), .el-size{ margin-left:0; } .el-chips{ flex-wrap:nowrap; overflow-x:auto; padding-bottom:4px; } .el-chips .el-chip{ flex:none; } .el-chips .el-lb{ min-width:0; white-space:nowrap; } .el-main{ grid-template-columns:1fr; height:auto; } #stage{ height:62dvh; min-height:340px; } #panel{ max-height:none; overflow:visible; } .el-lh{ position:static; } #palette{ position:fixed; left:4vw; right:4vw; top:12vh; width:auto; } .el-sp{ display:none; } #sum{ margin-left:0; } }
 @media print{
   @page{ size:A4; margin:12mm; }
   body.el-printing > *:not(#printArea){ display:none !important; }
@@ -140,7 +145,7 @@ body{ overflow-x:hidden; }
 <main class="el-wrap">
   <div class="el-top">
     <h1>Elektro 3D</h1>
-    <p>Kde budou světla, vypínače, zásuvky, kamery a&nbsp;žaluzie. Plná značka je předrozhodnutá z&nbsp;výkresů, čárkovaná je návrh.</p>
+    <p>Kde budou světla, vypínače a&nbsp;zásuvky a&nbsp;kudy povedou dráty, voda, odpad a&nbsp;další rozvody. Plná značka je předrozhodnutá, čárkovaná je návrh.</p>
     <div id="sum"></div>
   </div>
   <div class="el-bar">
@@ -150,6 +155,7 @@ body{ overflow-x:hidden; }
     <div class="el-seg" id="walls" role="group" aria-label="Stěna"><button data-wall="S" title="Severní">S</button><button data-wall="V" title="Východní">V</button><button data-wall="J" title="Jižní">J</button><button data-wall="Z" title="Západní">Z</button></div>
     <label class="el-chk"><input type="checkbox" id="tKoty"> Kóty</label>
     <label class="el-chk"><input type="checkbox" id="tFurn"> Nábytek</label>
+    <label class="el-chk"><input type="checkbox" id="tNames"> Názvy</label>
     <label class="el-chk" id="tSolidL"><input type="checkbox" id="tSolid"> Plné stěny</label>
     <span class="el-sp"></span>
     <button class="btn el-edit" id="undo" disabled>↶ Zpět</button>
@@ -157,7 +163,15 @@ body{ overflow-x:hidden; }
     <button class="btn" id="print">🖨 Tisk / PDF</button>
     <div class="el-add el-edit"><button class="btn primary" id="addBtn">＋ Přidat prvek</button><div id="palette" hidden></div></div>
   </div>
-  <div class="el-chips" id="chips"></div>
+  <div class="el-bar el-bar2">
+    <span class="el-lb">Zobrazit</span><div class="el-seg" id="presets" role="group" aria-label="Rychlý výběr vrstev"></div>
+    <span class="el-lb">Značky</span><div class="el-seg" role="group" aria-label="Vzhled značek"><button data-sym="pict">Obrázky</button><button data-sym="odb">Odborné</button></div>
+    <label class="el-size">Velikost<small>A</small><input type="range" id="size" min="60" max="300" step="10" aria-label="Velikost značek"><b>A</b></label>
+  </div>
+  <details class="el-layers" id="layers"><summary>Zapnout a&nbsp;vypnout jednotlivé značky, dráty a&nbsp;trubky</summary>
+    <div class="el-chips"><span class="el-lb">Značky</span><span id="chips"></span></div>
+    <div class="el-chips"><span class="el-lb">Dráty a&nbsp;trubky</span><span id="lchips"></span></div>
+  </details>
   <div class="el-main">
     <div id="stage">
       <div id="overlay"></div>
@@ -180,6 +194,12 @@ body{ overflow-x:hidden; }
       Výška se nejlíp nastavuje v&nbsp;pohledu <b>Stěna</b>, přesun na jinou stěnu v&nbsp;<b>Půdorysu</b>. Co je rozhodnuté, označ <b>Potvrzeno</b>, tím se i zamkne.
       Kóty jsou přibližné, měřené k&nbsp;hrubým stěnám. Koupelnové zóny, jištění a&nbsp;obvody určí elektrikář.
       Vychází z&nbsp;<a href="dokumentace.html">výkresů v&nbsp;Dokumentaci</a>, které teď slouží jako archiv; platí tento model.</p></details>
+    <details class="helpbox"><summary>Dráty a trubky: co je hotové a co jen návrh</summary><p>
+      Trasy se překreslují samy podle toho, kam prvek posuneš. Po kliknutí na prvek se jeho trasa zvýrazní, po kliknutí na čáru se ukáže, co to je.
+      <br><b>Už je na stavbě:</b> hlavní odpad pod deskou, dvě stoupačky a&nbsp;jímka (odečteno z&nbsp;fotek ze&nbsp;16.–18.&nbsp;9., přesnost asi ±30&nbsp;cm), vodovodní přípojka po šachtu.
+      <br><b>Podle projektu:</b> umístění koupelen, WC a&nbsp;dřezu, okapové svody a&nbsp;vsak.
+      <br><b>Dohodnuto, trasa je návrh:</b> příprava na klimatizaci (střecha → půda → chodba → kolem komína dolů), kabely ke kontaktům oken a&nbsp;dveří.
+      <br><b>Jen návrh:</b> všechny dráty, voda v&nbsp;domě, topení, větrání, odvod vody z&nbsp;klimatizace a&nbsp;příprava plynu. Čáry ukazují odkud kam, ne přesné místo ve zdi. Před drážkováním je musí potvrdit řemeslník.</p></details>
     <div class="statusbar" id="status">Připojuji…</div>
   </div>
 </main>
@@ -188,6 +208,6 @@ body{ overflow-x:hidden; }
 <script type="importmap">
 { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/" } }
 </script>
-<script type="module" src="assets/elektro.js?v=1"></script>
+<script type="module" src="assets/elektro.js?v=2"></script>
 </body>
 </html>
