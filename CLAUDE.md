@@ -215,6 +215,17 @@ Před pushem lokálně ověř (nejlépe v prohlížeči přes Playwright, viz §
   v prohlížeči `jpegToPdf` jen pro Otevřít/Stáhnout – blob PDF ve vloženém iframe některé prohlížeče nezobrazí); `vykresy.html?s=<id>` je otevře k úpravám. Otevřená sdílená kopie (`doc.shared`) se tlačítkem „💾 Uložit do Dokumentace“ uloží zpět pod stejné `id`
   (● = neuložené změny); „Uložit jako…“ udělá novou kopii. V Dokumentaci jde sdílená kopie smazat tlačítkem 🗑 (smaže `vykresy`, `vykresy_plne`, `vykresy_bg`). ✏️ Přejmenovat = PATCH `vykresy/<id>` `updateMask.fieldPaths=name` (v Dokumentaci i v seznamu sdílených v editoru).
   Původní PDF z `dokumentace/` se nikdy nemažou ani nepřepisují – v databázi nejsou.
+- `elektro.html` – **Elektro 3D** (`assets/elektro.js`, kolekce `elektro`): rozmístění světel, vypínačů, zásuvek, kamer a stínění
+  v černobílém modelu. **Platná verze je tady**, značky ve sdílených výkresech jsou archiv. Pohledy 3D / Půdorys / Stěna
+  (kolmý pohled na stěnu místnosti nebo fasádu). Stěny se berou přímo z `RDModrice.glb`: `faces(patro, y)` = vodorovný řez → svislé
+  plochy; podle nich se prvky drží stěn (`snapWall`, `wallPose`, krok 5 cm) a počítají kóty (`dims`: od rohu / hrany, výška).
+  Ve 3D a půdorysu tažení nemění výšku, ta se mění v pohledu Stěna nebo číslem v panelu. Prvek: `key` (stálé id, **ne** `id` dokumentu),
+  `k` (druh = `KINDS`), `f` (patro 1/2), `x, z, h` (h = nad podlahou místnosti, venku nad terénem −0,15), `m` (wall/ceil/free), `n` (normála stěny
+  `[nx,nz]`), `st` (`pred` předrozhodnuto / `navrh` / `ok` potvrzeno = zamčeno), `name, note, ctl` (klíče toho, co vypínač ovládá), `w` (šířka stínění).
+  Záložka Kontrola hlásí světla bez vypínače, vypínače bez světla a nespárované střídavé. Tisk / PDF = počty, půdorysy (SVG) a tabulky
+  po místnostech. `?prohlizeni=1` = jen k prohlížení (pro elektrikáře; není to zabezpečení). Výchozí prvky a **obdélníky místností** jsou
+  v `assets/elektro-navrh.json`, generuje `tools/elektro_navrh.py`; do databáze se založí jen jednou (`elektro_meta/seed`), pozdější změna JSON
+  už prvky v databázi nemění. Po změně skriptu zvyš `?v=` v `elektro.html` (a u JSON v `elektro.js`).
 - `vizualizace.html`, `inspirace.html` – sdílené nástěnky obrázků/odkazů
   (`assets/board.js`). Automatické názvy souborů (WhatsApp Image…, IMG_…, PXL_…) se jako popisek
   nezobrazují ani neukládají (`niceTitle`).
@@ -253,7 +264,7 @@ dopiš do `PAGES` v `assets/search.js`.
   **veřejný** (běžné pro web SDK; bezpečnost řeší pravidla Firestore, ne skrývání).
 - Kolekce Firestore: `poznamky`, `vizualizace`, `inspirace`, **`pozadavky`**, `rozpocet`,
   `rozpocet_meta` (`kategorie`, `limity`), `rozpocet_log` (historie změn rozpočtu), `rozpocet_soupisy` (soupisy prací / faktury), `rozpocet_pohyby` (čerpání hypotéky a odchozí převody), `rozpocet_plany` (výchozí plán a verze plánu), `harmonogram_faze`, `harmonogram_kroky`, **`ukoly`** (+ `ukoly_meta/seed`), `denik`, `kontakty`
-  (+ `kontakty_meta/seed`), `vybery`, `poptavky` (+ `poptavky_meta/seed`), `vady` (+ `vady_foto`), **`fotky`** (+ `fotky_plne` s plnými fotkami
+  (+ `kontakty_meta/seed`), `vybery`, `elektro` (+ `elektro_meta/seed`), `poptavky` (+ `poptavky_meta/seed`), `vady` (+ `vady_foto`), **`fotky`** (+ `fotky_plne` s plnými fotkami
   a `fotky_meta/seed` jako značka, že se úvodní fotky ze složky v repu už založily).
   Pozor při čtení přes REST: pole `thumb`/`img`/`images` jsou obrázky – vybírej pole
   přes `mask.fieldPaths`, ať se netahají megabajty.

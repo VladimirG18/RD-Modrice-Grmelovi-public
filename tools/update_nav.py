@@ -21,6 +21,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 GROUPS = [
     ("Dům", [
         ("model.html", "🏠", "3D model"),
+        ("elektro.html", "💡", "Elektro 3D"),
         ("informace.html", "ℹ️", "Informace o domě"),
         ("material.html", "🧱", "Materiály"),
         ("dokumentace.html", "📐", "Dokumentace"),
