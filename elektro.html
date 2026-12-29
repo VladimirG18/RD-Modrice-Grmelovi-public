@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>RD Modřice – Elektro 3D</title>
+<meta name="description" content="Rozmístění světel, vypínačů, zásuvek, kamer a žaluzií v modelu domu s kótami pro elektrikáře." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%A0%3C/text%3E%3C/svg%3E" />
+<script>(function(){try{var t=localStorage.getItem('rdmodrice-theme');if(!t){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.setAttribute('data-theme',t)}catch(e){}})();</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="assets/style.css" />
+<style>
+body{ overflow-x:hidden; }
+.el-wrap{ padding:14px clamp(10px,1.6vw,26px) 40px; }
+.el-top{ display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 18px; margin-bottom:10px; }
+.el-top h1{ font-size:1.35rem; margin:0; } .el-top p{ margin:0; color:var(--muted); font-size:.88rem; flex:1 1 320px; }
+.el-bar{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:8px; }
+.el-seg{ display:inline-flex; border:1px solid var(--border-strong); border-radius:10px; overflow:hidden; background:var(--surface); }
+.el-seg[hidden], .el-seg button[hidden]{ display:none; }
+.el-seg button{ border:0; background:none; color:var(--text); font:600 .84rem Inter,sans-serif; padding:8px 12px; cursor:pointer; min-height:38px; }
+.el-seg button + button{ border-left:1px solid var(--border); } .el-seg button.on{ background:var(--accent); color:#fff; }
+.el-bar select{ height:40px; border:1px solid var(--border-strong); border-radius:10px; background:var(--surface); color:var(--text); font:600 .84rem Inter,sans-serif; padding:0 10px; max-width:180px; }
+.el-chk{ display:inline-flex; gap:6px; align-items:center; font-size:.84rem; min-height:38px; cursor:pointer; } .el-chk[hidden]{ display:none; }
+.el-bar .btn{ min-height:40px; padding:7px 13px; font-size:.84rem; } .el-bar .btn:disabled{ opacity:.45; }
+.el-sp{ flex:1; }
+.el-chips{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+.el-chip{ display:inline-flex; gap:7px; align-items:center; border:1px solid var(--border); background:var(--surface); color:var(--text); border-radius:99px; padding:5px 11px; font:500 .8rem Inter,sans-serif; cursor:pointer; }
+.el-chip i{ width:11px; height:11px; border-radius:50%; background:var(--c); } .el-chip.off{ opacity:.45; text-decoration:line-through; } .el-chip b{ color:var(--muted); font-weight:600; }
+.el-main{ display:grid; grid-template-columns:minmax(0,1fr) 350px; gap:12px; height:calc(100dvh - 232px); min-height:520px; }
+#stage{ position:relative; border:1px solid var(--border); border-radius:14px; overflow:hidden; background:#eef0f3; user-select:none; -webkit-user-select:none; }
+#stage canvas{ display:block; touch-action:none; outline:none; }
+#overlay{ position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+.el-lab{ position:absolute; left:0; top:0; white-space:nowrap; font:700 12px Inter,sans-serif; color:#111; background:#fff; border:1px solid #111; border-radius:5px; padding:1px 5px; }
+.el-lab.chip{ font:600 10px Inter,sans-serif; border-color:#c5cbd4; padding:0 3px; opacity:.93; }
+.el-lab.hh{ background:#111; color:#fff; }
+.el-zoom{ position:absolute; right:10px; bottom:10px; display:grid; gap:6px; }
+.el-zoom button{ width:40px; height:40px; border-radius:10px; border:1px solid #c5cbd4; background:#fff; color:#1a2330; font-size:1.1rem; cursor:pointer; }
+#mode{ position:absolute; left:50%; top:10px; transform:translateX(-50%); display:flex; gap:10px; align-items:center; background:#111; color:#fff; border-radius:10px; padding:8px 8px 8px 14px; font-size:.86rem; max-width:94%; } #mode[hidden]{ display:none; }
+#mode button, #toast button{ border:0; border-radius:7px; padding:6px 10px; font:600 .8rem Inter,sans-serif; cursor:pointer; background:#fff; color:#111; }
+#load{ position:absolute; inset:0; display:grid; place-content:center; gap:10px; text-align:center; background:#eef0f3; color:#1a2330; } #load .bar{ width:220px; height:6px; border-radius:9px; background:#d5dae1; overflow:hidden; } #fill{ display:block; height:100%; width:0; background:#2f6fed; }
+#toast{ position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:90; background:#111; color:#fff; border-radius:11px; padding:10px 14px; display:flex; gap:12px; align-items:center; font-size:.88rem; max-width:92vw; } #toast[hidden]{ display:none; }
+#panel{ border:1px solid var(--border); border-radius:14px; background:var(--surface); overflow:auto; min-height:0; }
+#detail{ padding:12px 14px; border-bottom:1px solid var(--border); }
+.el-ico{ width:22px; height:22px; flex:none; vertical-align:middle; }
+.el-hint{ color:var(--muted); font-size:.85rem; margin:4px 0; }
+.el-dh{ display:flex; gap:10px; align-items:center; } .el-dh .el-ico{ width:32px; height:32px; } .el-dh div{ flex:1; min-width:0; } .el-dh small{ display:block; color:var(--muted); font-size:.78rem; }
+.el-x{ border:0; background:none; color:var(--muted); font-size:1rem; width:36px; height:36px; cursor:pointer; }
+.el-dims{ font-weight:600; font-size:.86rem; margin:8px 0; }
+.el-nums{ display:grid; grid-template-columns:1fr 1fr; gap:8px; } .el-nums label, .el-more label{ font-size:.75rem; color:var(--muted); display:grid; gap:3px; }
+.el-num{ position:relative; } .el-num i{ position:absolute; right:9px; top:8px; font-style:normal; }
+#detail input, #detail select, #detail textarea, #q{ width:100%; box-sizing:border-box; border:1px solid var(--border-strong); border-radius:8px; background:var(--bg); color:var(--text); padding:7px 9px; font:500 .88rem Inter,sans-serif; }
+#detail input:disabled{ opacity:.6; }
+.el-note{ font-size:.82rem; background:var(--warn-soft); border-radius:8px; padding:7px 10px; margin:9px 0 0; }
+.el-st{ display:flex; gap:5px; margin:10px 0; } .el-st button{ flex:1; border:1px solid var(--border-strong); background:none; color:var(--text); border-radius:8px; padding:7px 4px; font:600 .75rem Inter,sans-serif; cursor:pointer; } .el-st button.on{ background:var(--text); color:var(--surface); }
+.el-rel{ font-size:.82rem; display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin-bottom:8px; } .el-rel i{ color:var(--muted); }
+.el-tag{ display:inline-flex; gap:4px; align-items:center; border:1px solid var(--border); background:var(--bg); color:var(--text); border-radius:99px; padding:3px 9px 3px 4px; font:500 .76rem Inter,sans-serif; cursor:pointer; } .el-tag .el-ico{ width:16px; height:16px; } .el-tag.act{ padding-left:9px; color:var(--accent-ink); border-color:var(--accent); } .el-tag.act.on{ background:var(--accent); color:#fff; }
+.el-more{ margin:6px 0 10px; } .el-more summary{ cursor:pointer; font-size:.82rem; color:var(--accent-ink); font-weight:600; } .el-more label{ margin-top:7px; }
+.el-acts{ display:flex; flex-wrap:wrap; gap:6px; } .el-acts .btn{ padding:7px 10px; font-size:.79rem; } .el-del{ color:var(--danger); }
+.el-lh{ position:sticky; top:0; background:var(--surface); padding:10px 14px; z-index:2; display:grid; gap:8px; border-bottom:1px solid var(--border); }
+.el-lh .el-seg button{ flex:1; } #list{ padding:4px 8px 14px; } #list h4{ margin:12px 6px 4px; font-size:.8rem; } #list h4 small{ color:var(--muted); }
+.el-row{ display:flex; width:100%; gap:9px; align-items:center; text-align:left; border:0; background:none; color:var(--text); border-radius:9px; padding:6px; cursor:pointer; font:500 .82rem Inter,sans-serif; } .el-row:hover{ background:var(--bg); } .el-row.on{ background:var(--accent-soft); }
+.el-row span{ flex:1; min-width:0; } .el-row b{ display:block; font-weight:600; } .el-row small{ color:var(--muted); font-size:.74rem; } .el-row > i{ color:var(--muted); font-size:.72rem; font-style:normal; }
+.el-add{ position:relative; }
+#palette{ position:absolute; z-index:60; top:46px; right:0; width:min(680px,92vw); max-height:70vh; overflow:auto; background:var(--surface); border:1px solid var(--border-strong); border-radius:14px; box-shadow:var(--shadow-lg); padding:12px; display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:6px 14px; } #palette[hidden]{ display:none; }
+#palette h4{ margin:6px 0 2px; font-size:.78rem; } #palette button{ display:flex; gap:8px; align-items:center; width:100%; border:0; background:none; color:var(--text); text-align:left; padding:6px; border-radius:8px; font:500 .83rem Inter,sans-serif; cursor:pointer; } #palette button:hover{ background:var(--bg); }
+#sum{ display:flex; flex-wrap:wrap; gap:4px 14px; font-size:.8rem; color:var(--muted); margin-left:auto; align-items:center; } #sum b{ color:var(--text); }
+.el-foot{ margin-top:12px; }
+.el-ro .el-edit{ display:none !important; }
+#printArea{ display:none; }
+@media (max-width:900px){ .el-main{ grid-template-columns:1fr; height:auto; } #stage{ height:62dvh; min-height:340px; } #panel{ max-height:none; overflow:visible; } .el-lh{ position:static; } #palette{ position:fixed; left:4vw; right:4vw; top:12vh; width:auto; } .el-sp{ display:none; } #sum{ margin-left:0; } }
+@media print{
+  @page{ size:A4; margin:12mm; }
+  body.el-printing > *:not(#printArea){ display:none !important; }
+  body.el-printing{ background:#fff; }
+  body.el-printing #printArea{ display:block; color:#000; font:9pt Inter,Arial,sans-serif; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  #printArea h1{ font-size:16pt; margin:0 0 4pt; } #printArea h2{ font-size:13pt; margin:0 0 6pt; } #printArea h3{ font-size:10.5pt; margin:10pt 0 3pt; break-after:avoid; }
+  #printArea section{ break-before:page; } #printArea svg{ width:100%; max-height:245mm; } #printArea svg text{ font:700 .13px Inter,Arial,sans-serif; } #printArea svg .rn{ font:600 .24px Inter,Arial,sans-serif; fill:#9aa2ad; }
+  #printArea table{ width:100%; border-collapse:collapse; } #printArea th, #printArea td{ border:.5pt solid #999; padding:2pt 4pt; text-align:left; vertical-align:top; } #printArea tr{ break-inside:avoid; } #printArea tr:first-child{ break-after:avoid; } #printArea .cnt{ width:auto; } #printArea .el-ico{ width:11pt; height:11pt; }
+}
+</style>
+<script src="assets/site.js"></script>
+<script type="module" src="assets/search.js"></script>
+</head>
+<body class="page-full">
+
+<header class="site-header">
+  <nav class="nav" aria-label="Hlavní navigace">
+    <a class="brand" href="index.html"><span class="logo">⌂</span><span>RD Modřice<small>projekt rodiny Grmelových</small></span></a>
+    <div class="navlinks" id="navlinks">
+      <a class="navhome" href="index.html" data-ic="🏡">Přehled</a>
+      <div class="navgroup">
+        <button class="navgroup-btn" type="button" aria-expanded="false">Dům</button>
+        <div class="navmenu">
+          <a href="model.html" data-ic="🏠">3D model</a>
+          <a href="elektro.html" data-ic="💡">Elektro 3D</a>
+          <a href="informace.html" data-ic="ℹ️">Informace o domě</a>
+          <a href="material.html" data-ic="🧱">Materiály</a>
+          <a href="dokumentace.html" data-ic="📐">Dokumentace</a>
+          <a href="vykresy.html" data-ic="🖍️">Editor výkresů</a>
+        </div>
+      </div>
+      <div class="navgroup">
+        <button class="navgroup-btn" type="button" aria-expanded="false">Stavba</button>
+        <div class="navmenu">
+          <a href="stavba.html" data-ic="🏗️">Postup stavby</a>
+          <a href="harmonogram.html" data-ic="📅">Harmonogram</a>
+          <a href="denik.html" data-ic="📒">Stavební deník</a>
+          <a href="fotky-stavby.html" data-ic="📷">Fotky ze stavby</a>
+          <a href="vady.html" data-ic="🔧">Vady a nedodělky</a>
+          <a href="pripojky.html" data-ic="🔌">Přípojky</a>
+        </div>
+      </div>
+      <div class="navgroup">
+        <button class="navgroup-btn" type="button" aria-expanded="false">Nápady</button>
+        <div class="navmenu">
+          <a href="vizualizace.html" data-ic="🖼️">Vizualizace</a>
+          <a href="inspirace.html" data-ic="💡">Inspirace</a>
+          <a href="pozadavky.html" data-ic="✏️">Požadavky na model</a>
+        </div>
+      </div>
+      <div class="navgroup">
+        <button class="navgroup-btn" type="button" aria-expanded="false">Plánování</button>
+        <div class="navmenu">
+          <a href="rozpocet.html" data-ic="💰">Rozpočet</a>
+          <a href="checklist.html" data-ic="✅">Úkoly</a>
+          <a href="poptavky.html" data-ic="📨">Poptávky</a>
+          <a href="vybery.html" data-ic="🧭">Výběry a rozhodnutí</a>
+          <a href="kontakty.html" data-ic="📇">Kontakty</a>
+          <a href="poznamky.html" data-ic="📝">Poznámky</a>
+        </div>
+      </div>
+    </div>
+    <button class="search-btn" type="button" data-search-open title="Hledat na webu (Ctrl+K)" aria-label="Hledat na webu"><span aria-hidden="true">🔍</span><span class="search-lbl">Hledat</span></button>
+    <button class="theme-btn" title="Přepnout světlý / tmavý režim" aria-label="Přepnout vzhled">🌙</button>
+    <button class="nav-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navlinks"><span aria-hidden="true">☰</span></button>
+  </nav>
+</header>
+<main class="el-wrap">
+  <div class="el-top">
+    <h1>Elektro 3D</h1>
+    <p>Kde budou světla, vypínače, zásuvky, kamery a&nbsp;žaluzie. Plná značka je předrozhodnutá z&nbsp;výkresů, čárkovaná je návrh.</p>
+    <div id="sum"></div>
+  </div>
+  <div class="el-bar">
+    <div class="el-seg" role="group" aria-label="Pohled"><button data-view="3d">3D</button><button data-view="plan">Půdorys</button><button data-view="stena">Stěna</button></div>
+    <div class="el-seg" role="group" aria-label="Patro"><button data-floor="1">1. NP</button><button data-floor="2">Podkroví</button><button data-floor="0">Celý dům</button></div>
+    <select id="room" aria-label="Místnost"></select>
+    <div class="el-seg" id="walls" role="group" aria-label="Stěna"><button data-wall="S" title="Severní">S</button><button data-wall="V" title="Východní">V</button><button data-wall="J" title="Jižní">J</button><button data-wall="Z" title="Západní">Z</button></div>
+    <label class="el-chk"><input type="checkbox" id="tKoty"> Kóty</label>
+    <label class="el-chk"><input type="checkbox" id="tFurn"> Nábytek</label>
+    <label class="el-chk" id="tSolidL"><input type="checkbox" id="tSolid"> Plné stěny</label>
+    <span class="el-sp"></span>
+    <button class="btn el-edit" id="undo" disabled>↶ Zpět</button>
+    <button class="btn el-edit" id="share">🔗 Odkaz</button>
+    <button class="btn" id="print">🖨 Tisk / PDF</button>
+    <div class="el-add el-edit"><button class="btn primary" id="addBtn">＋ Přidat prvek</button><div id="palette" hidden></div></div>
+  </div>
+  <div class="el-chips" id="chips"></div>
+  <div class="el-main">
+    <div id="stage">
+      <div id="overlay"></div>
+      <div class="el-zoom"><button id="zin" aria-label="Přiblížit">＋</button><button id="zout" aria-label="Oddálit">−</button><button id="fit" aria-label="Celý pohled" title="Celý pohled">⤢</button></div>
+      <div id="mode" hidden><span id="modeT"></span><button id="modeX">Hotovo</button></div>
+      <div id="load"><div>Načítám model domu…</div><div class="bar"><i id="fill"></i></div></div>
+    </div>
+    <aside id="panel">
+      <div id="detail"></div>
+      <div class="el-lh">
+        <div class="el-seg"><button data-list="seznam" class="on">Seznam</button><button data-list="kontrola">Kontrola <span id="prN">0</span></button></div>
+        <input id="q" type="search" placeholder="Hledat prvek…" aria-label="Hledat prvek">
+      </div>
+      <div id="list"></div>
+    </aside>
+  </div>
+  <div class="el-foot">
+    <details class="helpbox"><summary>Jak s tím pracovat</summary><p>
+      Prvek chytni a táhni; drží se stěny (světla stropu) a skáče po 5&nbsp;cm. Na mobilu na něj nejdřív ťukni, potom táhni. Přesnou hodnotu přepíšeš v&nbsp;panelu.
+      Výška se nejlíp nastavuje v&nbsp;pohledu <b>Stěna</b>, přesun na jinou stěnu v&nbsp;<b>Půdorysu</b>. Co je rozhodnuté, označ <b>Potvrzeno</b>, tím se i zamkne.
+      Kóty jsou přibližné, měřené k&nbsp;hrubým stěnám. Koupelnové zóny, jištění a&nbsp;obvody určí elektrikář.
+      Vychází z&nbsp;<a href="dokumentace.html">výkresů v&nbsp;Dokumentaci</a>, které teď slouží jako archiv; platí tento model.</p></details>
+    <div class="statusbar" id="status">Připojuji…</div>
+  </div>
+</main>
+<div id="toast" role="status" hidden></div>
+<div id="printArea"></div>
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/" } }
+</script>
+<script type="module" src="assets/elektro.js?v=1"></script>
+</body>
+</html>
