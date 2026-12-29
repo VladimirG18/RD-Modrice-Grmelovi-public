@@ -4,7 +4,7 @@
    – stejné chování jako ostatní nástroje webu. Používá Deník, Kontakty
    a Výběry. Volitelně založí výchozí záznamy (seed) – jen jednou,
    značka je v `<coll>_meta/seed`. `upgrade: { id, fn(list) }` umí
-   existující data jednou doplnit: fn vrátí { add:[…s polem key], update:[[id, patch]] },
+   existující data jednou doplnit: fn vrátí { add:[…s polem key], update:[[id, patch]], remove:[id] }; víc kroků = pole,
    značka je v `<coll>_meta/<id>`.
    ============================================================ */
 import { firebaseConfig } from './firebase-config.js';
@@ -63,6 +63,7 @@ function localBackend(key){
       const k = key + '-' + u.id; if(localStorage.getItem(k)) return;
       const r = u.fn(items);
       r.update.forEach(([id, p]) => Object.assign(items.find(x => x.id === id), p));
+      items = items.filter(x => !(r.remove || []).includes(x.id));
       r.add.forEach(d => items.push({ id:'l' + d.key, ...d }));
       save(); try { localStorage.setItem(k, '1'); } catch(e){}
     },
@@ -113,6 +114,7 @@ async function firebaseBackend(coll){
       if((await getDoc(meta)).exists()) return;
       const r = u.fn((await getDocs(col)).docs.map(d => ({ id:d.id, ...d.data() }))), batch = writeBatch(db);
       r.update.forEach(([id, p]) => batch.update(doc(db, coll, id), p));
+      (r.remove || []).forEach(id => batch.delete(doc(db, coll, id)));
       r.add.forEach(d => batch.set(doc(db, coll, d.key), d));      // pevné id → dvě současná otevření nezaloží dvojmo
       batch.set(meta, { done:true, ts:Date.now() });
       await batch.commit();
@@ -145,7 +147,7 @@ export async function createStore(opts){
   const goLocal = async reason => {
     current = localBackend(opts.localKey);
     await current.seedIfEmpty(opts.seed);
-    if(opts.upgrade) await current.upgrade(opts.upgrade);
+    for(const u of [].concat(opts.upgrade || [])) await current.upgrade(u);
     status('', `🔒 ${label} se ukládají jen v tomto prohlížeči${reason ? ' – ' + reason : ''}.`);
     current.subscribe(list => opts.onItems && opts.onItems(list, false));
   };
@@ -154,7 +156,7 @@ export async function createStore(opts){
   try {
     const fb = await firebaseBackend(opts.coll);
     await fb.seedIfEmpty(opts.seed);
-    if(opts.upgrade) await fb.upgrade(opts.upgrade);
+    for(const u of [].concat(opts.upgrade || [])) await fb.upgrade(u);
     current = fb;
     status('ok', `🟢 Sdílené online – ${label.toLowerCase()} vidí a upravují všichni v reálném čase.`);
     let fell = false;

@@ -1,5 +1,5 @@
 /* ============================================================
-   RD Modřice – Elektro 3D: rozmístění světel, vypínačů, zásuvek,
+   RD Modřice – Rozvody 3D: rozmístění světel, vypínačů, zásuvek,
    slaboproudu, stínění, vody, odpadu, klimatizace, topení a větrání
    v černobílém modelu domu (elektro.html). Dráty a trubky počítá
    assets/elektro-rozvody.js z polohy prvků, neukládají se.
@@ -18,9 +18,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import { createStore, setStatusEl, esc, uid, myName, fold, fmtDate, todayISO } from './store.js?v=2';
-import { PICT } from './elektro-ikony.js?v=2';
-import { LINES, buildLines, clipSeg } from './elektro-rozvody.js?v=2';
+import { createStore, setStatusEl, esc, uid, myName, fold, fmtDate, todayISO } from './store.js?v=3';
+import { PICT } from './elektro-ikony.js?v=3';
+import { LINES, buildLines, clipSeg } from './elektro-rozvody.js?v=3';
 
 const $ = id => document.getElementById(id);
 const READONLY = new URLSearchParams(location.search).has('prohlizeni');
@@ -37,7 +37,7 @@ export const CATS = {
   klima:  { n:'Klimatizace (do budoucna)', c:'#0284c7' },
   topeni: { n:'Topení, plyn, krb', c:'#c2410c' },
   vzduch: { n:'Větrání', c:'#64748b' },
-  dest:   { n:'Dešťová voda', c:'#0f766e' },
+  dest:   { n:'Dešťovka a kanálek', c:'#0f766e' },
 };
 export const KINDS = {
   light:  { n:'Stropní světlo', cat:'svetla', g:'x', m:'ceil' },
@@ -82,7 +82,7 @@ export const KINDS = {
   vs:     { n:'Vodoměrná šachta', cat:'voda', g:'VŠ', m:'free', h:.05 },
   jimka:  { n:'Jímka', cat:'voda', g:'J', m:'free', h:.05 },
   stup:   { n:'Odpad – svislé potrubí', cat:'voda', g:'ST', m:'free', h:0 },
-  kanal:  { n:'Podlahový kanálek', cat:'voda', g:'VP', m:'free', h:0 },
+  kanal:  { n:'Podlahový kanálek', cat:'dest', g:'VP', m:'free', h:0 },
   acc:    { n:'Klimatizace – stropní jednotka', cat:'klima', g:'KS', m:'ceil' },
   acout:  { n:'Klimatizace – venkovní jednotka', cat:'klima', g:'KV', m:'free', h:4.4 },
   rozd:   { n:'Rozdělovač podlahovky', cat:'topeni', g:'RP', m:'wall', h:.6 },
@@ -92,6 +92,7 @@ export const KINDS = {
   vin:    { n:'Přívod čerstvého vzduchu', cat:'vzduch', g:'P', m:'ceil' },
   vout:   { n:'Odtah vzduchu', cat:'vzduch', g:'O', m:'ceil' },
   svod:   { n:'Okapový svod', cat:'dest', g:'DS', m:'free', h:.4 },
+  nadrz:  { n:'Nádrž na dešťovku', cat:'dest', g:'N', m:'free', h:.05 },
   vsak:   { n:'Vsak dešťovky', cat:'dest', g:'VS', m:'free', h:.05 },
 };
 const ST = { pred:'Předrozhodnuto', navrh:'Návrh', ok:'Potvrzeno' };
@@ -103,7 +104,7 @@ const fm = v => (Math.round(v * 100) / 100).toFixed(2).replace('.', ',');
 const r3 = v => Math.round(v * 1000) / 1000;
 
 /* ---------- stav ---------- */
-let ROOMS = [], SEED = [], OLD = {};
+let ROOMS = [], SEED = [], WAVES = [];
 let items = [], byKey = new Map(), codes = new Map();
 let store = null, sel = null, adding = null, linking = false;
 let undo = [];
@@ -114,7 +115,7 @@ const PRESETS = {
   voda: ['Voda a odpad', ['voda'], ['sv', 'tv', 'cirk', 'odpad']],
   kli:  ['Klimatizace', ['klima'], ['kli', 'kond']],
   top:  ['Topení a větrání', ['topeni', 'vzduch'], ['top', 'podl', 'plyn', 'vzt']],
-  dest: ['Dešťovka', ['dest'], ['dest']],
+  dest: ['Dešťovka a kanálek', ['dest'], ['dest', 'kanal']],
   vse:  ['Vše', Object.keys(CATS), Object.keys(LINES)],
   nic:  ['Nic', [], []],
 };
@@ -123,6 +124,7 @@ const DEF = offOf('ele');
 const pref = Object.assign({ view:'3d', floor:1, room:'', wall:'S', solid:false, furn:false, koty:false, names:false, sym:'pict', size:1.4, off:DEF.off, offL:DEF.offL }, (() => {
   try { return JSON.parse(localStorage.getItem('rdmodrice-elektro-pref')) || {}; } catch(e){ return {}; }
 })());
+if(!pref.ver){ pref.ver = 3; if(pref.offL.includes('dest') && !pref.offL.includes('kanal')) pref.offL = [...pref.offL, 'kanal']; }   // nová vrstva se u starého nastavení chová jako dešťovka
 const hiddenCats = new Set(pref.off), hiddenLines = new Set(pref.offL);
 const savePref = () => { pref.off = [...hiddenCats]; pref.offL = [...hiddenLines]; try { localStorage.setItem('rdmodrice-elektro-pref', JSON.stringify(pref)); } catch(e){} };
 
@@ -1053,40 +1055,40 @@ $('print').onclick = () => {
 addEventListener('afterprint', () => document.body.classList.remove('el-printing'));
 $('share').onclick = async () => {
   const u = new URL('elektro.html?prohlizeni=1', location.href).href;
-  try { if(navigator.share && innerWidth < 900) await navigator.share({ title:'RD Modřice – elektro', url:u }); else { await navigator.clipboard.writeText(u); toast('Odkaz k prohlížení je zkopírovaný. Nedá se v něm nic měnit.'); } }
+  try { if(navigator.share && innerWidth < 900) await navigator.share({ title:'RD Modřice – Rozvody 3D', url:u }); else { await navigator.clipboard.writeText(u); toast('Odkaz k prohlížení je zkopírovaný. Nedá se v něm nic měnit.'); } }
   catch(e){ if(e.name !== 'AbortError') prompt('Odkaz k prohlížení:', u); }
 };
 
-/* 2. vlna (voda, klimatizace…): doplní nové prvky a posune jen ty staré, na které mezitím nikdo nesáhl */
-function upgradeV2(list){
+/* další vlny prvků (v = 2 voda, klimatizace…; v = 3 rozhodnutí rodiny): doplní nové prvky a posune jen ty staré, na které mezitím nikdo nesáhl */
+function upgradeTo(v, old, gone, list){
   const by = new Map(list.map(i => [i.key, i])), eq = (a, b) => JSON.stringify(a ?? '') === JSON.stringify(b ?? ''), update = [];
-  for(const [k, o] of Object.entries(OLD)){
+  for(const [k, o] of Object.entries(old)){
     const cur = by.get(k), neu = SEED.find(i => i.key === k);
     if(!cur || !neu || cur.st === 'ok' || !Object.keys(o).every(q => eq(cur[q], o[q]))) continue;
     const p = {}; [...Object.keys(o), ...('x' in o ? ['m', 'n', 'h'] : [])].forEach(q => { p[q] = neu[q] ?? null; });
     update.push([cur.id, p]);
   }
-  return { add:SEED.filter(i => i.v === 2 && !by.has(i.key)), update };
+  return { add:SEED.filter(i => i.v === v && !by.has(i.key)), update, remove:gone.map(k => by.get(k)).filter(Boolean).map(i => i.id) };
 }
 
 /* ============================================================ start */
 if(READONLY) document.body.classList.add('el-ro');
 try {
   const [nav, gltf] = await Promise.all([
-    fetch('assets/elektro-navrh.json?v=2').then(r => { if(!r.ok) throw new Error('navrh ' + r.status); return r.json(); }),
+    fetch('assets/elektro-navrh.json?v=3').then(r => { if(!r.ok) throw new Error('navrh ' + r.status); return r.json(); }),
     new GLTFLoader().loadAsync('RDModrice.glb', e => { if(e.total) $('fill').style.width = Math.min(100, e.loaded / e.total * 100) + '%'; }),
   ]);
-  ROOMS = nav.rooms; OLD = nav.old || {}; SEED = nav.items.map(i => ({ ...i, ts:Date.now() }));
+  ROOMS = nav.rooms; WAVES = [{ id:'v2', fn:l => upgradeTo(2, nav.old, [], l) }, { id:'v3', fn:l => upgradeTo(3, nav.old3, nav.gone3, l) }]; SEED = nav.items.map(i => ({ ...i, ts:Date.now() }));
   if(pref.room && !roomById(pref.room)) pref.room = '';
   buildModel(gltf.scene);
   applyPref();
   $('load').remove();
-  store = await createStore({ coll:'elektro', localKey:'rdmodrice-elektro-v1', label:'Prvky', seed:READONLY ? null : SEED, upgrade:READONLY ? null : { id:'v2', fn:upgradeV2 },
+  store = await createStore({ coll:'elektro', localKey:'rdmodrice-elektro-v1', label:'Prvky', seed:READONLY ? null : SEED, upgrade:READONLY ? null : WAVES,
     onStatus:setStatusEl($('status')),
     onItems:list => {
       const cur = drag && drag.it && drag.moved ? drag.it : null, sk = pendingSel || (sel && sel.key);
       if(READONLY && !list.length) list = SEED.map(i => ({ ...i, id:i.key }));
-      if(READONLY && !list.some(i => i.v === 2)){ const u = upgradeV2(list); u.update.forEach(([id, p]) => Object.assign(list.find(i => i.id === id), p)); list = list.concat(u.add.map(i => ({ ...i, id:i.key }))); }
+      if(READONLY) for(const [n, w] of WAVES.entries()) if(!list.some(i => i.v === n + 2)){ const u = w.fn(list); u.update.forEach(([id, p]) => Object.assign(list.find(i => i.id === id), p)); list = list.filter(i => !u.remove.includes(i.id)).concat(u.add.map(i => ({ ...i, id:i.key }))); }
       items = list.filter(i => i.key && i.k).map(i => { const o = cur && cur.key === i.key ? cur : i; o.n = o.n || null; return o; });
       byKey = new Map(items.map(i => [i.key, i]));
       const s = byKey.get(sk) || null; if(pendingSel && s) pendingSel = null;

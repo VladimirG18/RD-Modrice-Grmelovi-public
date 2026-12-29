@@ -215,7 +215,7 @@ Před pushem lokálně ověř (nejlépe v prohlížeči přes Playwright, viz §
   v prohlížeči `jpegToPdf` jen pro Otevřít/Stáhnout – blob PDF ve vloženém iframe některé prohlížeče nezobrazí); `vykresy.html?s=<id>` je otevře k úpravám. Otevřená sdílená kopie (`doc.shared`) se tlačítkem „💾 Uložit do Dokumentace“ uloží zpět pod stejné `id`
   (● = neuložené změny); „Uložit jako…“ udělá novou kopii. V Dokumentaci jde sdílená kopie smazat tlačítkem 🗑 (smaže `vykresy`, `vykresy_plne`, `vykresy_bg`). ✏️ Přejmenovat = PATCH `vykresy/<id>` `updateMask.fieldPaths=name` (v Dokumentaci i v seznamu sdílených v editoru).
   Původní PDF z `dokumentace/` se nikdy nemažou ani nepřepisují – v databázi nejsou.
-- `elektro.html` – **Elektro 3D** (`assets/elektro.js`, kolekce `elektro`): rozmístění světel, vypínačů, zásuvek, kamer a stínění
+- `elektro.html` – **Rozvody 3D** (dříve Elektro 3D, adresa zůstala; `assets/elektro.js`, kolekce `elektro`): rozmístění světel, vypínačů, zásuvek, kamer a stínění
   v černobílém modelu. **Platná verze je tady**, značky ve sdílených výkresech jsou archiv. Pohledy 3D / Půdorys / Stěna
   (kolmý pohled na stěnu místnosti nebo fasádu). Stěny se berou přímo z `RDModrice.glb`: `faces(patro, y)` = vodorovný řez → svislé
   plochy; podle nich se prvky drží stěn (`snapWall`, `wallPose`, krok 5 cm) a počítají kóty (`dims`: od rohu / hrany, výška).
@@ -232,7 +232,9 @@ Před pushem lokálně ověř (nejlépe v prohlížeči přes Playwright, viz §
   (±30 cm), dešťovka ze situačního výkresu, ostatní trasy jsou návrh. Některé trasy hledají prvek podle klíče (`n-tcin`, `n-fve`, `n-rekup`, `n-tc`,
   `r-stupA`, `r-stupB`). Značky: `pref.sym` `pict` (obrázky `assets/elektro-ikony.js`, Lucide) / `odb` (odborné), velikost `pref.size`; zapnuté vrstvy
   `pref.off`/`pref.offL`, rychlé volby `PRESETS`. **Doplnění prvků do existující databáze:** `upgrade` v `store.js` (značka `elektro_meta/v2`):
-  přidá prvky s `v:2` a staré změní jen tam, kde se shodují s `old` v JSON (nikdo je mezitím neupravil). Pro další vlnu použij nové id a `v:3`.
+  přidá prvky s `v:2` a staré změní jen tam, kde se shodují s `old` v JSON (nikdo je mezitím neupravil). Vlna `v3` (rozhodnutí rodiny: `old3` = úpravy, `gone3` = smazané prvky) je hotová; pro další použij `v4` (pole `WAVES`).
+  Rozhodnuto: pračka+sušička v koupelně 203 vedle vany (bez sprchového koutu), dešťovka zepředu po východním boku → nádrž → vsak, kanálek z garáže
+  samostatně do vsaku (vrstva `kanal`), krb bere vzduch z místnosti, projekt rekuperace se teprve zadá.
 - `vizualizace.html`, `inspirace.html` – sdílené nástěnky obrázků/odkazů
   (`assets/board.js`). Automatické názvy souborů (WhatsApp Image…, IMG_…, PXL_…) se jako popisek
   nezobrazují ani neukládají (`niceTitle`).
@@ -328,6 +330,8 @@ Zásady (osvědčené, nešlapat vedle):
   - `tech_room_202.py` – technická místnost 202 (podkroví): pračka+sušička, vnitřní jednotka TČ
     s integrovaným zásobníkem, FV baterie u východní stěny, nástěnná rekuperace vedle dveří.
     Spouští se nad hotovým `RDModrice.glb` (idempotentní, in-place).
+  - `laundry_203.py` – koupelna 203: bez sprchového koutu, pračka+sušička vedle vany (přesun z 202). Bez Blenderu,
+    jen poloha uzlů; spouštět vždy po `tech_room_202.py`.
 - **Celá sestava modelu = dva kroky** (druhý navazuje na výstup prvního):
   `add_gable_window.py <orig.glb> RDModrice.glb` → `furnish_interior.py` (in‑place).
 
