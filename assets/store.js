@@ -3,7 +3,9 @@
    Realtime přes Firestore (SDK), při nedostupnosti záloha v localStorage
    – stejné chování jako ostatní nástroje webu. Používá Deník, Kontakty
    a Výběry. Volitelně založí výchozí záznamy (seed) – jen jednou,
-   značka je v `<coll>_meta/seed`.
+   značka je v `<coll>_meta/seed`. `upgrade: { id, fn(list) }` umí
+   existující data jednou doplnit: fn vrátí { add:[…s polem key], update:[[id, patch]] },
+   značka je v `<coll>_meta/<id>`.
    ============================================================ */
 import { firebaseConfig } from './firebase-config.js';
 
@@ -57,6 +59,13 @@ function localBackend(key){
       if(items.length || !seed || !seed.length) return;
       items = seed.map((d, i) => ({ id:'l' + Date.now() + '_' + i, ...d })); save();
     },
+    async upgrade(u){
+      const k = key + '-' + u.id; if(localStorage.getItem(k)) return;
+      const r = u.fn(items);
+      r.update.forEach(([id, p]) => Object.assign(items.find(x => x.id === id), p));
+      r.add.forEach(d => items.push({ id:'l' + d.key, ...d }));
+      save(); try { localStorage.setItem(k, '1'); } catch(e){}
+    },
     async add(t){ const it = { id:'l' + uid(), ...t }; items.push(it); save(); cb(items.slice()); return it; },
     async update(id, patch){ const it = items.find(x => x.id === id); if(it){ Object.assign(it, patch); save(); cb(items.slice()); } },
     async remove(id){ items = items.filter(x => x.id !== id); save(); cb(items.slice()); },
@@ -79,7 +88,7 @@ function localBackend(key){
 /* ---------- Firestore ---------- */
 async function firebaseBackend(coll){
   const { initializeApp, getApps } = await import(`${FB_VER}/firebase-app.js`);
-  const { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, getDoc, onSnapshot, writeBatch }
+  const { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, getDoc, getDocs, onSnapshot, writeBatch }
     = await import(`${FB_VER}/firebase-firestore.js`);
   const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
   const db = getFirestore(app);
@@ -96,6 +105,15 @@ async function firebaseBackend(coll){
       if((await getDoc(meta)).exists()) return;
       const batch = writeBatch(db);
       seed.forEach(d => batch.set(doc(col), d));
+      batch.set(meta, { done:true, ts:Date.now() });
+      await batch.commit();
+    },
+    async upgrade(u){
+      const meta = doc(db, coll + '_meta', u.id);
+      if((await getDoc(meta)).exists()) return;
+      const r = u.fn((await getDocs(col)).docs.map(d => ({ id:d.id, ...d.data() }))), batch = writeBatch(db);
+      r.update.forEach(([id, p]) => batch.update(doc(db, coll, id), p));
+      r.add.forEach(d => batch.set(doc(db, coll, d.key), d));      // pevné id → dvě současná otevření nezaloží dvojmo
       batch.set(meta, { done:true, ts:Date.now() });
       await batch.commit();
     },
@@ -127,6 +145,7 @@ export async function createStore(opts){
   const goLocal = async reason => {
     current = localBackend(opts.localKey);
     await current.seedIfEmpty(opts.seed);
+    if(opts.upgrade) await current.upgrade(opts.upgrade);
     status('', `🔒 ${label} se ukládají jen v tomto prohlížeči${reason ? ' – ' + reason : ''}.`);
     current.subscribe(list => opts.onItems && opts.onItems(list, false));
   };
@@ -135,6 +154,7 @@ export async function createStore(opts){
   try {
     const fb = await firebaseBackend(opts.coll);
     await fb.seedIfEmpty(opts.seed);
+    if(opts.upgrade) await fb.upgrade(opts.upgrade);
     current = fb;
     status('ok', `🟢 Sdílené online – ${label.toLowerCase()} vidí a upravují všichni v reálném čase.`);
     let fell = false;

@@ -136,8 +136,9 @@ def stair_y(x, z):
 
 # ---------- prvky ----------
 H = dict(light=0, pend=0, spot=0, ap=0, smoke=0, wall=1.9, outdoor=2.2, strip=1.45, ambient=2.2, orient=.3, sw=1.1, sw2=1.1, zalsw=1.1,
-         sock=.3, sock2=.3, sock400=1.1, rd=1.5, appl=.5, data=.3, tv=1.1, pir=2.3, cam=2.6, wallbox=1.2, ac=2.2, bell=1.45, zal=2.4)
-CEIL = {"light", "pend", "spot", "ap", "smoke"}
+         sock=.3, sock2=.3, sock400=1.1, rd=1.5, appl=.5, data=.3, tv=1.1, pir=2.3, cam=2.6, wallbox=1.2, ac=2.2, bell=1.45, zal=2.4,
+         umy=.55, drez=.5, wc=.4, sprcha=1.1, vana=.6, pracka=.6, mycka=.5, kohout=.6, huv=.6, rozd=.6, zebrik=.6, vin=0, vout=0, acc=0, mag=1.2, alarm=1.6)
+CEIL = {"acc", "vin", "vout", "light", "pend", "spot", "ap", "smoke"}
 items = []
 
 
@@ -174,10 +175,10 @@ V1 = {
     23: dict(name="Čidlo hala", ctl=[25, 15]), 24: dict(name="Čidlo závětří", ctl=[4]),
     37: dict(name="Varná deska", h=.5, note="Výkres neříká, který spotřebič to je – odhad podle modelu."),
     40: dict(name="Trouby (vysoká skříň)", h=1.0, note="Odhad podle modelu."),
-    63: dict(name="Spotřebič – upřesnit", note="Ve výkresu bez popisu."), 53: dict(name="Spotřebič ve sprše – upřesnit", note="Ve výkresu bez popisu (ohřívač, žebřík, pračka?)."),
+    63: dict(name="Spotřebič – upřesnit", note="Ve výkresu bez popisu."), 53: dict(name="Pračka", note="V projektu je pračka tady, v 3D modelu v technické místnosti – rozhodnout."),
     38: dict(name="Nad linkou", h=1.15), 39: dict(name="Nad linkou", h=1.15), 41: dict(name="Lednice", h=1.9, note="Nad / za lednicí – podle zvoleného typu."),
     42: dict(name="Ostrůvek", h=.6), 44: dict(name="Data u TV", h=.5), 45: dict(name="TV obývák", h=1.1, note="Anténní kabel nebude, stačí datový (e-mail 29. 11.)."),
-    50: dict(name="Hlavní rozvaděč"), 54: dict(h=1.2, note="Koupelnové zóny potvrdí elektrikář."), 60: dict(h=1.1), 62: dict(h=1.1), 59: dict(name="Venkovní zásuvka", h=.6),
+    50: dict(name="Hlavní rozvaděč", x=7.45, z=-7.66, h=1.5, note="Skříň u vstupních dveří podle zadání (29. 12.); vedou z ní všechny dráty. Ve výkresu byla ve spíži. Mezi vchodem a dveřmi do garáže je asi 43 cm zdi – rozměr skříně ověřit."), 54: dict(h=1.2, note="Koupelnové zóny potvrdí elektrikář."), 60: dict(h=1.1), 62: dict(h=1.1), 59: dict(name="Venkovní zásuvka", h=.6),
     76: dict(h=2.4), 77: dict(h=2.4), 78: dict(h=2.4), 20: dict(name="U zrcadla"), 21: dict(name="LED schodiště", note="Výška není ve výkresu – upřesnit."), 22: dict(name="LED schodiště", note="Výška není ve výkresu – upřesnit."),
     16: dict(name="Pod horní skříňky"), 17: dict(name="Pod horní skříňky"), 8: dict(name="Kamera ulice"), 7: dict(name="Kamera vchod", h=2.3), 9: dict(name="Kamera zahrada"),
     57: dict(name="Data pracovna"),
@@ -225,9 +226,9 @@ P("wallbox", "wallbox", 1, 7.95, -5.6, "Wallbox", "V garáži podle zadání z 2
 P("vrata1", "sock", 1, 9.4, -4.9, "Pohon vrat – ulice", "Jen pokud budou vrata na pohon.", m="ceil")
 P("vrata2", "sock", 1, 9.4, -3.0, "Pohon vrat – zahrada", "Jen pokud budou vrata na pohon.", m="ceil")
 P("ter-sock", "sock2", 1, 2.35, .1, "Venkovní zásuvka terasa", h=.6)
-P("tc", "appl", 1, 3.3, -11.1, "Tepelné čerpadlo – venkovní jednotka", "Podle polohy jednotky v modelu.")
-P("ac104", "ac", 1, 7.4, -1.6, "Klimatizace obývák", "Zadání počítá s 5 vnitřními jednotkami; místnosti a místa jsou odhad.")
-P("ac103", "ac", 1, 3.5, -9.2, "Klimatizace pracovna", "Místo je odhad.")
+P("tc", "appl", 1, 4.5, -11.1, "Tepelné čerpadlo – venkovní jednotka", "Podle polohy jednotky v modelu.")
+P("ac104", "acc", 1, 5.2, -3.35, "Klimatizace obývák", "Do budoucna. Stropní (kazetová) jednotka podle schůzky s JM Klima 1. 12.; přesné místo je odhad.")
+P("ac103", "ac", 1, 3.5, -9.2, "Klimatizace pracovna", "Do budoucna. Nástěnná jednotka podle schůzky s JM Klima 1. 12.; přesné místo je odhad.")
 # --- 2. NP
 P("chodba-a", "sw2", 2, 3.7, -7.56, "Chodba – bodovky (u schodů)", "Chodba neměla ve výkresu vypínač.", ctl=v2(8, 9, 10, 11, 12, 13))
 P("chodba-b", "sw2", 2, 7.6, -3.0, "Chodba – bodovky (u terasy)", ctl=v2(8, 9, 10, 11, 12, 13))
@@ -244,9 +245,9 @@ P("fve", "appl", 2, 7.6, -9.55, "FVE – střídač a baterie", "Podle polohy v 
 P("rekup", "appl", 2, 5.1, -7.8, "Rekuperace", "Podle polohy v modelu.", h=1.6)
 P("vir", "appl", 2, 7.4, -.6, "Vířivka / sauna", "Zatím nerozhodnuto, jen příprava. Chránič a zóny určí elektrikář.", h=.5)
 P("ter2-sock", "sock2", 2, 5.7, -2.25, "Venkovní zásuvka terasa", h=.5)
-P("ac207", "ac", 2, 2.9, -2.8, "Klimatizace ložnice", "Místo je odhad.", h=2.0)
-P("ac204", "ac", 2, 8.0, -8.2, "Klimatizace dětský sever", "Místo je odhad.")
-P("ac205", "ac", 2, 8.0, -3.6, "Klimatizace dětský jih", "Místo je odhad.")
+P("ac207", "ac", 2, 2.9, -2.8, "Klimatizace ložnice", "Do budoucna. Nástěnná jednotka podle schůzky s JM Klima 1. 12.; přesné místo je odhad.", h=2.0)
+P("ac204", "ac", 2, 8.0, -8.2, "Klimatizace dětský sever", "Do budoucna. Nástěnná jednotka podle schůzky s JM Klima 1. 12.; přesné místo je odhad.")
+P("ac205", "ac", 2, 8.0, -3.6, "Klimatizace dětský jih", "Do budoucna. Nástěnná jednotka podle schůzky s JM Klima 1. 12.; přesné místo je odhad.")
 # --- stínění (typ zatím nerozhodnut)
 Z = "Typ (žaluzie / roleta / screen) není rozhodnutý. Potřeba je přívod k motoru do boxu nad oknem."
 L = " Zalomené okno do střechy – možnosti stínění ověřit u dodavatele."
@@ -266,10 +267,65 @@ P("zs-loz", "zalsw", 2, 3.12, -2.8, "Žaluzie ložnice", ctl=["n-zal-loz", "n-za
 P("zs-205", "zalsw", 2, 7.95, -5.28, "Žaluzie dětský jih", ctl=["n-zal-205"])
 P("zs-chod", "zalsw", 2, 7.6, -3.08, "Žaluzie chodba", ctl=["n-zal-chod"])
 
+# --- voda, odpad, klimatizace, topení, větrání, dešťovka (2. vlna, zakládá se zvlášť – v = 2)
+FIRST = len(items)
+FOTO = "Už zabetonováno. Poloha odečtená z fotek ze 16.–18. 9., přesnost asi ±30 cm."
+SAN = "Poloha podle projektu a 3D modelu."
+def Q(key, k, f, x, z, name, note="", st="navrh", **kw): add("r-" + key, k, f, x, z, st, name, note, src="rozvody", **kw)
+F = lambda y, h: dict(m="free", h=round(h - y, 3))                 # volný bod: výška nad ±0 → nad podlahou / terénem
+Q("vs", "vs", 1, 5.97, -12.5, "Vodoměrná šachta", "Vodovodní přípojka je hotová, vodoměr je osazený (27. 10.).", "pred", **F(-.15, -.6))
+Q("huv", "huv", 1, 6.45, -10.5, "Vstup vody a hlavní uzávěr", "Podle situačního výkresu vstupuje voda do domu přibližně tady; ověřit na stavbě.")
+Q("wc102", "wc", 1, 6.07, -10.5, "WC", SAN, "pred")
+Q("umy102", "umy", 1, 5.65, -9.36, "Umyvadlo", SAN, "pred")
+Q("spr102", "sprcha", 1, 7.4, -10.1, "Sprcha", SAN, "pred")
+Q("pr102", "pracka", 1, 7.4, -9.4, "Pračka", "V projektu je pračka tady, v 3D modelu v technické místnosti – rozhodnout, druhou smazat.", "pred")
+Q("drez", "drez", 1, .5, -1.9, "Kuchyňský dřez", SAN + " Podle vybrané linky se může posunout.", "pred")
+Q("mycka", "mycka", 1, .5, -2.6, "Myčka", "Vedle dřezu; potvrdí se s kuchyní.")
+Q("koh", "kohout", 1, 2.67, .1, "Venkovní dřez / kohout na terase", "Venkovní dřez je v 3D modelu. Přívod nezámrzný nebo s vypouštěním na zimu.")
+Q("wc206", "wc", 2, .5, -6.95, "WC", SAN, "pred")
+Q("umy206", "umy", 2, 1.4, -7.42, "Umývátko", "Jen drobně v projektu, v 3D modelu není – potvrdit.")
+Q("vana", "vana", 2, .5, -9.41, "Vana", SAN, "pred")
+Q("spr203", "sprcha", 2, .5, -8.0, "Sprcha", SAN, "pred")
+Q("umy203a", "umy", 2, 3.5, -9.72, "Umyvadlo 1", SAN, "pred")
+Q("umy203b", "umy", 2, 3.5, -9.2, "Umyvadlo 2", SAN, "pred")
+Q("pr202", "pracka", 2, 7.6, -8.25, "Pračka", "Podle 3D modelu; v projektu je pračka dole u sprchy – rozhodnout, druhou smazat.")
+Q("koh202", "kohout", 2, 7.6, -7.85, "Výlevka / kohout v technické", "Hodí se na úklid a dopouštění topení.")
+Q("jimka", "jimka", 1, 9.35, -9.2, "Jímka na splašky", "Jímka 6,4 m³ je osazená (17. 9.). Odvětrání trubkou po fasádě nahoru dohodnuto 11. 12.", "pred", **F(-.15, -.7))
+Q("stupA", "stup", 1, .65, -7.05, "Odpad nahoru pod WC a koupelnu", FOTO, "pred", **F(0, 0))
+Q("stupB", "stup", 1, 6.1, -9.95, "Odpad pod WC dole", FOTO, "pred", **F(0, 0))
+Q("kanal", "kanal", 1, 9.4, -4.2, "Kanálek v garáži", "Nerozhodnuto: ven k dešťovce, do jímky, nebo vůbec. Změnu proti povolení probrat s projektantem.", **F(-.1, -.1))
+Q("acout", "acout", 2, 10.4, -6.9, "Klimatizace – venkovní jednotka", "Do budoucna, na střeše přes prostupovou tašku. Místo je odhad: strana mimo solární panely. Hlídat hluk k sousedům.", **F(2.95, 7.4))
+Q("rozd1", "rozd", 1, .5, -5.96, "Rozdělovač podlahovky 1. NP", "Místo je návrh – ve spíži se uvolnilo po elektrickém rozvaděči.")
+Q("rozd2", "rozd", 2, 5.65, -9.5, "Rozdělovač podlahovky podkroví", "Místo je návrh.")
+Q("zebrik", "zebrik", 2, 3.5, -8.35, "Žebřík na ručníky", "Podle poptávky doplňuje v koupelně podlahovku. Místo je návrh.")
+Q("hup", "hup", 1, 1.5, -12.9, "Plyn – hlavní uzávěr (HUP)", "Přípojka odložena na začátek roku 2027. Kotel teď nebude, jen příprava trasy.", "pred", **F(-.15, .5))
+Q("krbv", "krbv", 1, 3.45, -5.7, "Přívod vzduchu ke krbu", "Krbová vložka potřebuje vlastní přívod vzduchu zvenku. Trasa není v podkladech – ověřit u Jirky, co je v desce.", **F(0, 0))
+VZ = "Rekuperace je poptaná, rozvody zatím nejsou navržené. Tohle je jen představa, kde by ventil byl."
+for k, f, x, z, n, kk in (("103", 1, 1.2, -9.6, "Pracovna", "vin"), ("104a", 1, 6.6, -1.2, "Obývák", "vin"), ("104b", 1, 3.6, -1.2, "Obývák", "vin"), ("204", 2, 9.9, -8.6, "Dětský sever", "vin"), ("205", 2, 9.9, -3.0, "Dětský jih", "vin"), ("207", 2, 1.6, -3.6, "Ložnice", "vin"),
+                       ("102", 1, 6.2, -9.4, "WC + sprcha", "vout"), ("kuch", 1, 1.2, -4.7, "Kuchyň", "vout"), ("203", 2, 1.4, -8.6, "Koupelna", "vout"), ("206", 2, 1.4, -6.95, "WC", "vout"), ("208", 2, 5.2, -4.5, "Šatna", "vout")):
+    Q("vz" + k, kk, f, x, z, ("Čerstvý vzduch – " if kk == "vin" else "Odtah – ") + n, VZ)
+# zabezpečení a elektro venku
+MG = "Skrytý kontakt je v objednaných oknech a dveřích (NOVOK N1067). Kabel k ústředně natáhnout už v hrubé stavbě."
+for k, f, x, z, nx, nz, n in (("vchod", 1, 7.45, -8.36, -1, 0, "vchodové dveře"), ("prac", 1, 2.2, -10.55, 0, 1, "okno pracovna"), ("hs", 1, 4.925, -.45, 0, -1, "HS portál"), ("kuch", 1, 1.55, -.45, 0, -1, "okno kuchyň"), ("207", 2, 4.075, -2.75, 0, -1, "dveře ložnice – terasa"), ("201", 2, 7.0, -2.75, 0, -1, "dveře chodba – terasa")):
+    Q("mg-" + k, "mag", f, x, z, "Kontakt – " + n, MG, "pred", m="wall", n=(nx, nz), h=2.15)
+Q("alarm", "alarm", 1, 6.72, -8.95, "Ústředna zabezpečení", "Místo pro budoucí ústřednu, sem se svedou kabely od kontaktů. Místo je návrh.")
+Q("ss300", "ss300", 1, 11.7, -13.2, "Přípojková skříň SS300", "Společná se sousedem, potvrdilo EG.D 11. 9. Poloha je přibližná.", "pred", **F(-.15, .6))
+Q("fvep", "fvep", 2, 5.6, -7.4, "Solární panely – začátek kabelů", "Dodavatel ani počet panelů nejsou rozhodnuté; jde o trasu ze střechy do technické místnosti.", **F(2.95, 7.05))
+Q("svodsz", "svod", 1, .05, -11.35, "Okapový svod", "Podle situačního výkresu.", "pred", **F(-.15, .4))
+Q("svodsv", "svod", 1, 11.2, -11.35, "Okapový svod", "Podle situačního výkresu. Jak pokračuje voda ze severní strany do vsaku, z výkresu není jasné.", "pred", **F(-.15, .4))
+Q("svodjz", "svod", 1, .05, .35, "Okapový svod", "Podle situačního výkresu.", "pred", **F(-.15, .4))
+Q("svodjv", "svod", 1, 11.2, .35, "Okapový svod", "Podle situačního výkresu.", "pred", **F(-.15, .4))
+Q("vsak", "vsak", 1, 4.7, 3.35, "Vsak dešťové vody", "4× AS-KRECHT podle situačního výkresu.", "pred", **F(-.15, -.6))
+for i in items[FIRST:]: i["v"] = 2
+
 keys = {i["key"] for i in items}
 for i in items:
     assert all(c in keys for c in i["ctl"]), i
     print(i["key"], i["k"], i.pop("_room"), i["m"], i["x"], i["z"], i["h"], i["n"], i["name"])
+# hodnoty z první verze: 2. vlna je na webu změní jen tam, kde je mezitím nikdo neupravil
+OLD = {"v1-50": dict(x=.45, z=-5.964, h=1.5, note=""), "v1-53": dict(name="Spotřebič ve sprše – upřesnit", note="Ve výkresu bez popisu (ohřívač, žebřík, pračka?)."),
+       "n-tc": dict(x=3.3, z=-11.0), "n-ac104": dict(k="ac", x=7.45, z=-1.6, h=2.2, note="Zadání počítá s 5 vnitřními jednotkami; místnosti a místa jsou odhad."),
+       **{f"n-ac{r}": dict(note="Místo je odhad.") for r in (103, 204, 205, 207)}}
 rooms = [dict(id=r[0], f=r[1], name=r[2], y=r[3], c=r[4], r=r[5]) for r in ROOMS]
-(ROOT / "assets/elektro-navrh.json").write_text(json.dumps(dict(rooms=rooms, items=items), ensure_ascii=False, separators=(",", ":")).replace('},{"key"', '},\n{"key"'), encoding="utf-8")
+(ROOT / "assets/elektro-navrh.json").write_text(json.dumps(dict(rooms=rooms, items=items, old=OLD), ensure_ascii=False, separators=(",", ":")).replace('},{"key"', '},\n{"key"'), encoding="utf-8")
 print(len(items), "prvků")

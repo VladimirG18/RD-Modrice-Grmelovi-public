@@ -226,6 +226,13 @@ Před pushem lokálně ověř (nejlépe v prohlížeči přes Playwright, viz §
   po místnostech. `?prohlizeni=1` = jen k prohlížení (pro elektrikáře; není to zabezpečení). Výchozí prvky a **obdélníky místností** jsou
   v `assets/elektro-navrh.json`, generuje `tools/elektro_navrh.py`; do databáze se založí jen jednou (`elektro_meta/seed`), pozdější změna JSON
   už prvky v databázi nemění. Po změně skriptu zvyš `?v=` v `elektro.html` (a u JSON v `elektro.js`).
+  **Rozvody:** značky vody, odpadu, klimatizace, topení, větrání a dešťovky jsou další druhy v `KINDS` (kategorie `voda/klima/topeni/vzduch/dest`).
+  Dráty a trubky (`LINES`) se **neukládají**, počítá je `assets/elektro-rozvody.js` (`buildLines`) z polohy prvků – po posunu se překreslí samy.
+  Dráty vedou ze skříně `v1-50` u vchodu (zadání rodiny; ve výkresu byla ve spíži). Ležatý odpad pod deskou je odečtený z fotek 16.–18. 9. 2026
+  (±30 cm), dešťovka ze situačního výkresu, ostatní trasy jsou návrh. Některé trasy hledají prvek podle klíče (`n-tcin`, `n-fve`, `n-rekup`, `n-tc`,
+  `r-stupA`, `r-stupB`). Značky: `pref.sym` `pict` (obrázky `assets/elektro-ikony.js`, Lucide) / `odb` (odborné), velikost `pref.size`; zapnuté vrstvy
+  `pref.off`/`pref.offL`, rychlé volby `PRESETS`. **Doplnění prvků do existující databáze:** `upgrade` v `store.js` (značka `elektro_meta/v2`):
+  přidá prvky s `v:2` a staré změní jen tam, kde se shodují s `old` v JSON (nikdo je mezitím neupravil). Pro další vlnu použij nové id a `v:3`.
 - `vizualizace.html`, `inspirace.html` – sdílené nástěnky obrázků/odkazů
   (`assets/board.js`). Automatické názvy souborů (WhatsApp Image…, IMG_…, PXL_…) se jako popisek
   nezobrazují ani neukládají (`niceTitle`).
